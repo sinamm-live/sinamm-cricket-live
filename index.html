@@ -6,85 +6,117 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}
-header{background:#071b3a;color:#fff;padding:22px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.brand{font-size:22px;font-weight:800}.sub{color:#b8c9e6;font-size:13px;margin-top:5px}
-.live{background:#e11d48;padding:8px 13px;border-radius:20px;font-weight:bold;font-size:12px}
+header{background:#071b3a;color:#fff;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.brand{font-size:24px;font-weight:800}.sub{color:#b8c9e6;font-size:13px;margin-top:5px}.livepill{background:#e11d48;padding:8px 13px;border-radius:20px;font-weight:bold;font-size:12px}
 nav{background:#102b55;padding:0 5%;display:flex;gap:8px;overflow:auto}
-nav button{background:transparent;border:0;color:#dce8ff;padding:14px 16px;cursor:pointer;font-weight:bold}
+nav button{background:transparent;border:0;color:#dce8ff;padding:14px 16px;cursor:pointer;font-weight:bold;white-space:nowrap}
 nav button.active{color:#fff;border-bottom:3px solid #f6b800}
-main{max-width:1100px;margin:25px auto;padding:0 16px}
-.hero{background:linear-gradient(120deg,#0d3266,#1768a8);color:white;border-radius:16px;padding:28px;margin-bottom:20px}
-.hero h1{margin:0 0 8px;font-size:28px}.hero p{margin:0;color:#dbeafe}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}
-.card,.section{background:#fff;border-radius:12px;padding:18px;box-shadow:0 3px 14px #102b5510}
+main{max-width:1150px;margin:25px auto;padding:0 16px}.hero{background:linear-gradient(120deg,#0d3266,#1768a8);color:white;border-radius:16px;padding:26px;margin-bottom:20px}
+.hero h1{margin:0 0 8px;font-size:28px}.hero p{margin:0;color:#dbeafe}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0}
+.card,.section{background:#fff;border-radius:12px;padding:18px;box-shadow:0 3px 14px #102b5510}.section{margin:16px 0}h2{margin:0 0 14px;font-size:20px}
 .kicker{color:#64748b;font-size:12px;font-weight:bold;text-transform:uppercase}.big{font-size:25px;font-weight:800;margin-top:8px}
-.section{margin:16px 0}h2{margin:0 0 14px;font-size:19px}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e8edf4}th{color:#64748b;background:#f8fafc}
-.muted{color:#64748b;font-size:13px}.teamlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e8edf4}th{color:#64748b;background:#f8fafc}
+.tablewrap{overflow:auto}.muted{color:#64748b;font-size:13px}.teamlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .team{background:#f8fafc;border:1px solid #e5eaf2;border-radius:9px;padding:12px;font-weight:bold}
-input,select{padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0;max-width:100%}
-.action{background:#1257a5;color:white;border:0;border-radius:7px;padding:10px 15px;cursor:pointer;font-weight:bold}
-.match{padding:12px 0;border-bottom:1px solid #e8edf4}.score{font-size:22px;font-weight:bold}.status{color:#0f766e;font-weight:bold;font-size:12px}
+input,select{padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0;max-width:100%;width:100%}
+label{display:block;font-size:13px;color:#475569;font-weight:600;margin:5px 0}.action{background:#1257a5;color:white;border:0;border-radius:7px;padding:11px 15px;cursor:pointer;font-weight:bold;margin:4px 3px 4px 0}
+.action.secondary{background:#475569}.action.danger{background:#b91c1c}.action:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.match{padding:13px 0;border-bottom:1px solid #e8edf4}.score{font-size:25px;font-weight:bold}.status{color:#0f766e;font-weight:bold;font-size:12px}
+.scoreboard{background:#071b3a;color:#fff;border-radius:12px;padding:20px;margin:10px 0}.scoreboard .score{font-size:32px}.scoreboard small{color:#cbd5e1}
+.ballbuttons{display:grid;grid-template-columns:repeat(4,minmax(55px,1fr));gap:8px;margin:12px 0}.ballbuttons button{padding:14px 5px;border:0;border-radius:8px;background:#e5edf8;color:#102b55;font-weight:800;cursor:pointer}.ballbuttons button.wicket{background:#fee2e2;color:#991b1b}.ballbuttons button.extra{background:#fef3c7;color:#92400e}
+.msg{padding:10px;background:#f1f5f9;border-radius:8px;margin-top:10px;white-space:pre-wrap}.success{color:#166534}.error{color:#b91c1c}
+.badge{display:inline-block;padding:4px 8px;background:#e0f2fe;color:#075985;border-radius:12px;font-size:11px;font-weight:bold}
 footer{text-align:center;color:#718096;padding:25px;font-size:12px}
-@media(max-width:600px){.hero h1{font-size:22px}header{gap:12px}}
+@media(max-width:600px){.hero h1{font-size:22px}header{gap:12px}.ballbuttons{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
-<header><div><div class="brand">🏏 SINAMM NIGHT CRICKET</div><div class="sub">SINAMM Night Cricket Tournament · 2026</div></div><div class="live">● LIVE SCORE HUB</div></header>
-<nav><button class="active" onclick="show('home',this)">Home</button><button onclick="show('live',this)">Live Score</button><button onclick="show('fixtures',this)">Fixtures</button><button onclick="show('points',this)">Points Table</button><button onclick="show('teams',this)">Teams</button><button onclick="show('admin',this)">Admin</button></nav>
+<header><div><div class="brand">🏏 SINAMM NIGHT CRICKET</div><div class="sub">SINAMM Night Cricket Tournament · 2026</div></div><div class="livepill">● LIVE SCORE HUB</div></header>
+<nav>
+<button class="active" onclick="show('home',this)">Home</button><button onclick="show('live',this)">Live Score</button><button onclick="show('fixtures',this)">Fixtures</button><button onclick="show('points',this)">Points Table</button><button onclick="show('teams',this)">Teams</button><button onclick="show('admin',this)">Admin</button>
+</nav>
 <main>
 <section id="home"><div class="hero"><h1>SINAMM Night Cricket Tournament</h1><p>২৩–৩১ ডিসেম্বর ২০২৬ · প্রতিদিন সন্ধ্যা ৬:০০টা থেকে</p></div>
 <div class="cards"><div class="card"><div class="kicker">Teams</div><div class="big">06</div></div><div class="card"><div class="kicker">Group Matches</div><div class="big">15</div></div><div class="card"><div class="kicker">Overs</div><div class="big">08</div></div><div class="card"><div class="kicker">Points per Win</div><div class="big">2</div></div></div>
-<div class="section"><h2>Latest Match Updates</h2><div id="home-live" class="muted">Database থেকে স্কোর লোড হচ্ছে…</div></div></section>
-<section id="live" style="display:none"><div class="section"><h2>Live Score</h2><div id="live-list">স্কোর লোড হচ্ছে…</div></div></section>
+<div class="section"><h2>Latest Match Updates</h2><div id="home-live" class="muted">স্কোর লোড হচ্ছে…</div></div></section>
+<section id="live" style="display:none"><div class="section"><h2>Live Score</h2><div id="live-list">স্কোর লোড হচ্ছে…</div></div><div class="section"><h2>Match Scorecard</h2><select id="scorecard-match" onchange="loadScorecard()"></select><div id="scorecard">ম্যাচ নির্বাচন করুন।</div></div></section>
 <section id="fixtures" style="display:none"><div class="section"><h2>Fixtures</h2><div id="fixture-list">Fixture লোড হচ্ছে…</div></div></section>
-<section id="points" style="display:none"><div class="section"><h2>Points Table</h2><p class="muted">ম্যাচের ফলাফল যোগ হলে পয়েন্ট টেবিল অটোমেটিক হিসাবের ব্যবস্থা পরবর্তী ধাপে যুক্ত হবে।</p><div id="points-list">Points Table প্রস্তুত হচ্ছে…</div></div></section>
+<section id="points" style="display:none"><div class="section"><h2>Points Table</h2><p class="muted">Completed group matches থেকে Points ও NRR হিসাব করা হয়।</p><div class="tablewrap" id="points-list">লোড হচ্ছে…</div></div></section>
 <section id="teams" style="display:none"><div class="section"><h2>Participating Teams</h2><div class="teamlist" id="team-list">Teams লোড হচ্ছে…</div><p class="muted">Squad list database-এ সংরক্ষিত আছে।</p></div></section>
-<section id="admin" style="display:none"><div class="section"><h2>Admin Login</h2><p class="muted">শুধুমাত্র অনুমোদিত Admin লগইন করতে পারবেন। আগে Supabase Authentication-এ Admin user তৈরি ও SQL দিয়ে অনুমোদন করতে হবে।</p>
-<div id="auth-box"><input id="email" type="email" placeholder="Admin email"><br><input id="password" type="password" placeholder="Password"><br><button class="action" onclick="login()">Login</button><p id="auth-msg" class="muted"></p></div>
-<div id="admin-box" style="display:none"><p id="who"></p><h3>Score Update</h3><select id="match-select"></select><br><label>Runs <input id="runs" type="number" min="0" value="0"></label><label>Wickets <input id="wickets" type="number" min="0" max="10" value="0"></label><label>Overs <input id="overs" type="text" value="0.0"></label><br><button class="action" onclick="saveScore()">Save Score</button> <button class="action" onclick="logout()">Logout</button><p id="save-msg" class="muted"></p></div>
-</div></section>
+<section id="admin" style="display:none"><div class="section"><h2>Admin Login</h2><p class="muted">শুধুমাত্র অনুমোদিত Admin লগইন করতে পারবেন।</p>
+<div id="auth-box"><input id="email" type="email" placeholder="Admin email"><input id="password" type="password" placeholder="Password"><button class="action" onclick="login()">Login</button><p id="auth-msg" class="muted"></p></div>
+<div id="admin-box" style="display:none">
+<p id="who"></p><h2>Live Match Control</h2>
+<label>Select Match<select id="match-select" onchange="loadAdminMatch()"></select></label>
+<div class="grid"><label>Match Status<select id="match-status"><option>Scheduled</option><option>Live</option><option>Innings Break</option><option>Completed</option><option>Abandoned</option></select></label><label>Innings<select id="innings"><option value="1">1st Innings</option><option value="2">2nd Innings</option></select></label><label>Batting Team<input id="batting-team" placeholder="Batting team name"></label><label>Striker<input id="striker" placeholder="Striker name"></label><label>Non-striker<input id="non-striker" placeholder="Non-striker name"></label><label>Bowler<input id="bowler" placeholder="Bowler name"></label></div>
+<h3>Record Next Ball</h3><p class="muted">Normal ball-এর Runs নির্বাচন করুন। Wicket বা Extra হলে নিচের আলাদা বাটন ব্যবহার করুন।</p>
+<div class="ballbuttons"><button onclick="recordBall(0)">0 Run</button><button onclick="recordBall(1)">1 Run</button><button onclick="recordBall(2)">2 Runs</button><button onclick="recordBall(3)">3 Runs</button><button onclick="recordBall(4)">4 Runs</button><button onclick="recordBall(6)">6 Runs</button><button class="extra" onclick="recordExtra('wide')">Wide +1</button><button class="extra" onclick="recordExtra('no_ball')">No Ball +1</button><button class="extra" onclick="recordExtra('bye')">Bye</button><button class="extra" onclick="recordExtra('leg_bye')">Leg Bye</button><button class="wicket" onclick="recordWicket()">Wicket</button><button class="secondary" onclick="undoBall()">Undo Last Ball</button></div>
+<label>Extra / Wicket runs (Bye, Leg Bye, Wide/No-ball additional runs)<input id="extra-runs" type="number" min="0" value="0"></label>
+<label>Wicket type (for wicket ball)<select id="wicket-type"><option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="Run out">Run out</option><option value="LBW">LBW</option><option value="Stumped">Stumped</option><option value="Hit wicket">Hit wicket</option><option value="Other">Other</option></select></label>
+<label>Dismissed batter (optional)<input id="dismissed-batter" placeholder="Dismissed player name"></label>
+<button class="action" onclick="saveMatchStatus()">Save Match Status</button><button class="action secondary" onclick="logout()">Logout</button><p id="save-msg" class="msg muted"></p>
+</div></div></section>
 </main><footer>SINAMM Night Cricket Tournament · Live data powered by Supabase</footer>
 <script>
-const SUPABASE_URL = "https://cebyadjnitzffqsmgguz.supabase.co";
-const SUPABASE_KEY = "sb_publishable_AT7PnhnvGHzd67G6ugAlig_0c8_qvLZ";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let matchesCache=[];
-function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+const SUPABASE_URL="https://cebyadjnitzffqsmgguz.supabase.co";
+const SUPABASE_KEY="sb_publishable_AT7PnhnvGHzd67G6ugAlig_0c8_qvLZ";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let matchesCache=[],teamsCache=[],scoresCache=[],eventsCache=[];
+function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='points')renderPoints();if(id==='live'&&matchesCache.length)loadScorecard();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function overText(balls){return Math.floor(balls/6)+'.'+(balls%6)}
+function getOversCount(s){let a=String(s??'0').split('.');return (Number(a[0])||0)*6+(Number(a[1])||0)}
 async function loadAll(){
- const [teams,fixtures,scores,players]=await Promise.all([
- db.from('teams').select('*').order('name'),
- db.from('matches').select('*').order('match_date').order('match_number'),
- db.from('live_scores').select('*'),
- db.from('players').select('*').order('player_name')
- ]);
- if(teams.error||fixtures.error||scores.error||players.error){console.error(teams.error,fixtures.error,scores.error,players.error);document.getElementById('home-live').textContent='Database data পড়তে সমস্যা হচ্ছে। Supabase RLS/Policy পরীক্ষা করুন।';return;}
- matchesCache=fixtures.data||[];
- document.getElementById('team-list').innerHTML=(teams.data||[]).map(t=>`<div class="team">${esc(t.name)}</div>`).join('');
- const scoreMap=Object.fromEntries((scores.data||[]).map(s=>[s.match_id,s]));
- document.getElementById('fixture-list').innerHTML=matchesCache.map(m=>`<div class="match"><b>${esc(m.match_date)} · Match ${m.match_number}</b><br>${esc(m.team_a)} vs ${esc(m.team_b)} <span class="muted">· ${esc(m.stage)} · ${esc(m.status)}</span></div>`).join('');
- const rendered=matchesCache.map(m=>{let s=scoreMap[m.id];return `<div class="match"><b>${esc(m.team_a)} vs ${esc(m.team_b)}</b><br>${s?`<span class="score">${s.runs}/${s.wickets}</span> <span class="muted">(${esc(s.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(m.status)}</span></div>`;}).join('');
- document.getElementById('live-list').innerHTML=rendered;
- document.getElementById('home-live').innerHTML=rendered||'এখনো কোনো স্কোর নেই।';
- document.getElementById('match-select').innerHTML=matchesCache.map(m=>`<option value="${m.id}">${esc(m.match_number)}. ${esc(m.team_a)} vs ${esc(m.team_b)}</option>`).join('');
- const playerCounts=Object.fromEntries((players.data||[]).map(p=>[p.team_id,(Object.fromEntries([]))]));
+ const [t,m,s]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*')]);
+ if(t.error||m.error||s.error){console.error(t.error,m.error,s.error);document.getElementById('home-live').textContent='Database load error. Supabase table/policy পরীক্ষা করুন।';return;}
+ teamsCache=t.data||[];matchesCache=m.data||[];scoresCache=s.data||[];
+ document.getElementById('team-list').innerHTML=teamsCache.map(x=>`<div class="team">${esc(x.name)}</div>`).join('');
+ const scoreMap=Object.fromEntries(scoresCache.map(x=>[x.match_id,x]));
+ const rows=matchesCache.map(x=>{let z=scoreMap[x.id];return `<div class="match"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span></div>`}).join('');
+ document.getElementById('fixture-list').innerHTML=rows;document.getElementById('live-list').innerHTML=rows;document.getElementById('home-live').innerHTML=rows;
+ const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(x.match_number)}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
+ document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
+ if(matchesCache.length)loadAdminMatch();
+ renderPoints();
 }
-async function login(){
- const email=document.getElementById('email').value,password=document.getElementById('password').value;
- const {data,error}=await db.auth.signInWithPassword({email,password});
- document.getElementById('auth-msg').textContent=error?error.message:'Login successful';
- if(!error){document.getElementById('auth-box').style.display='none';document.getElementById('admin-box').style.display='block';document.getElementById('who').textContent='Logged in: '+data.user.email;}
-}
+function selectedMatch(){return matchesCache.find(x=>String(x.id)===String(document.getElementById('match-select').value))}
+function setMsg(s,ok=true){let el=document.getElementById('save-msg');el.textContent=s;el.className='msg '+(ok?'success':'error')}
+function loadAdminMatch(){let m=selectedMatch();if(!m)return;document.getElementById('match-status').value=m.status||'Scheduled';document.getElementById('batting-team').value=m.batting_team||m.team_a||'';}
+async function login(){let email=document.getElementById('email').value,password=document.getElementById('password').value;let {data,error}=await db.auth.signInWithPassword({email,password});document.getElementById('auth-msg').textContent=error?error.message:'Login successful';if(!error){document.getElementById('auth-box').style.display='none';document.getElementById('admin-box').style.display='block';document.getElementById('who').textContent='Logged in: '+data.user.email;}}
 async function logout(){await db.auth.signOut();document.getElementById('auth-box').style.display='block';document.getElementById('admin-box').style.display='none';}
-async function saveScore(){
- const match_id=Number(document.getElementById('match-select').value),runs=Number(document.getElementById('runs').value),wickets=Number(document.getElementById('wickets').value),overs=document.getElementById('overs').value;
- const {error}=await db.from('live_scores').upsert({match_id,runs,wickets,overs,updated_at:new Date().toISOString()});
- document.getElementById('save-msg').textContent=error?'Save failed: '+error.message:'Score saved. Refreshing…';
- if(!error)await loadAll();
+async function saveMatchStatus(){let m=selectedMatch();if(!m)return;let status=document.getElementById('match-status').value,batting_team=document.getElementById('batting-team').value.trim();let {error}=await db.from('matches').update({status,batting_team}).eq('id',m.id);if(error){setMsg('Status save failed: '+error.message,false);return;}setMsg('Match status saved.');await loadAll();}
+async function fetchEvents(matchId){let {data,error}=await db.from('ball_events').select('*').eq('match_id',matchId).order('innings').order('over_number').order('ball_number');if(error){console.error(error);return [];}return data||[];}
+async function currentState(matchId,inn){let es=await fetchEvents(matchId);let list=es.filter(e=>Number(e.innings)===Number(inn));let runs=list.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let wk=list.filter(e=>e.is_wicket).length;let legal=list.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;return {events:list,runs,wk,legal,overs:overText(legal)};}
+async function writeScore(m,inn){let st=await currentState(m.id,inn);let {error}=await db.from('live_scores').upsert({match_id:Number(m.id),runs:st.runs,wickets:st.wk,overs:st.overs,updated_at:new Date().toISOString()},{onConflict:'match_id'});if(error)throw error;return st;}
+async function insertEvent(e){let {error}=await db.from('ball_events').insert(e);if(error)throw error;}
+async function recordBall(runs){await recordDelivery({batter_runs:runs,extra_type:null,extra_runs:0,total_runs:runs,is_wicket:false});}
+async function recordExtra(type){let x=Math.max(0,Number(document.getElementById('extra-runs').value)||0);let base=(type==='wide'||type==='no_ball')?1:0;await recordDelivery({batter_runs:0,extra_type:type,extra_runs:base+x,total_runs:base+x,is_wicket:false});}
+async function recordWicket(){await recordDelivery({batter_runs:0,extra_type:null,extra_runs:0,total_runs:0,is_wicket:true,wicket_type:document.getElementById('wicket-type').value,dismissed_batter:document.getElementById('dismissed-batter').value.trim()});}
+async function recordDelivery(v){
+ let m=selectedMatch();if(!m){setMsg('আগে Match নির্বাচন করুন।',false);return;}
+ let inn=Number(document.getElementById('innings').value),bat=document.getElementById('batting-team').value.trim()||m.team_a;
+ let st=await currentState(m.id,inn),legal=st.legal,over=Math.floor(legal/6)+1,ball=(legal%6)+1;
+ let payload={match_id:Number(m.id),innings:inn,over_number:over,ball_number:ball,batting_team:bat,striker:document.getElementById('striker').value.trim(),non_striker:document.getElementById('non-striker').value.trim(),bowler:document.getElementById('bowler').value.trim(),batter_runs:v.batter_runs,extra_type:v.extra_type,extra_runs:v.extra_runs,total_runs:v.total_runs,is_wicket:v.is_wicket,wicket_type:v.wicket_type||null,dismissed_batter:v.dismissed_batter||null};
+ try{await insertEvent(payload);let score=await writeScore(m,inn);let {error}=await db.from('matches').update({status:'Live',batting_team:bat}).eq('id',m.id);if(error)throw error;setMsg(`Ball saved: ${score.runs}/${score.wk} (${score.overs} overs).`);await loadAll();}catch(e){setMsg('Save failed: '+(e.message||e),false);}
 }
-async function initRealtime(){
- db.channel('public-live-scores').on('postgres_changes',{event:'*',schema:'public',table:'live_scores'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).subscribe();
+async function undoBall(){let m=selectedMatch();if(!m)return;let inn=Number(document.getElementById('innings').value);let {data,error}=await db.from('ball_events').select('id').eq('match_id',m.id).eq('innings',inn).order('created_at',{ascending:false}).limit(1);if(error||!data?.length){setMsg('Undo করার মতো বল পাওয়া যায়নি।',false);return;}let del=await db.from('ball_events').delete().eq('id',data[0].id);if(del.error){setMsg('Undo failed: '+del.error.message,false);return;}try{let score=await writeScore(m,inn);setMsg(`Last ball removed. Score ${score.runs}/${score.wk} (${score.overs}).`);await loadAll();}catch(e){setMsg(e.message,false);}}
+async function loadScorecard(){let id=document.getElementById('scorecard-match').value;if(!id)return;let es=await fetchEvents(id);let box=document.getElementById('scorecard');if(!es.length){box.innerHTML='<p class="muted">এখনো ball-by-ball data নেই।</p>';return;}
+ let inns=[...new Set(es.map(e=>Number(e.innings)))];let html='';
+ for(let inn of inns){let arr=es.filter(e=>Number(e.innings)===inn),total=arr.reduce((a,e)=>a+(Number(e.total_runs)||0),0),wk=arr.filter(e=>e.is_wicket).length,legal=arr.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;
+ let bat={};arr.forEach(e=>{let n=e.striker||'Batter';bat[n]??={r:0,b:0,f:0,s:0};bat[n].r+=Number(e.batter_runs)||0;if(!['wide','no_ball'].includes(e.extra_type||''))bat[n].b++;if(Number(e.batter_runs)===4)bat[n].f++;if(Number(e.batter_runs)===6)bat[n].s++;});
+ let bowl={};arr.forEach(e=>{let n=e.bowler||'Bowler';bowl[n]??={r:0,w:0,b:0};bowl[n].r+=Number(e.total_runs)||0;if(!['wide','no_ball'].includes(e.extra_type||''))bowl[n].b++;if(e.is_wicket&&e.wicket_type!=='Run out')bowl[n].w++;});
+ html+=`<h3>${inn===1?'1st':'2nd'} Innings · ${total}/${wk} (${overText(legal)} overs)</h3><h4>Batting</h4><div class="tablewrap"><table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>${Object.entries(bat).map(([n,v])=>`<tr><td>${esc(n)}</td><td>${v.r}</td><td>${v.b}</td><td>${v.f}</td><td>${v.s}</td><td>${v.b?(v.r*100/v.b).toFixed(1):'0.0'}</td></tr>`).join('')}</table></div><h4>Bowling</h4><div class="tablewrap"><table><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr>${Object.entries(bowl).map(([n,v])=>`<tr><td>${esc(n)}</td><td>${overText(v.b)}</td><td>${v.r}</td><td>${v.w}</td><td>${v.b?(v.r/(v.b/6)).toFixed(2):'0.00'}</td></tr>`).join('')}</table></div><p class="muted">Extras: ${arr.filter(e=>e.extra_type).reduce((a,e)=>a+(Number(e.extra_runs)||0),0)} · Wickets: ${arr.filter(e=>e.is_wicket).map(e=>esc(e.dismissed_batter||e.wicket_type||'Wicket')).join(', ')||'None'}</p>`;
+ }
+ box.innerHTML=html;
 }
+async function renderPoints(){
+ let box=document.getElementById('points-list');if(!teamsCache.length){box.textContent='Teams load হয়নি।';return;}
+ let done=matchesCache.filter(m=>m.stage==='Group'&&m.status==='Completed'),scores=scoresCache;
+ let stats=teamsCache.map(t=>({name:t.name,p:0,w:0,l:0,pts:0,forRuns:0,forBalls:0,againstRuns:0,againstBalls:0}));
+ done.forEach(m=>{let a=stats.find(x=>x.name===m.team_a),b=stats.find(x=>x.name===m.team_b);let s=scores.find(x=>Number(x.match_id)===Number(m.id));if(!a||!b||!s)return;let winner=m.winner||null;if(winner){a.p++;b.p++;if(winner===a.name){a.w++;b.l++;a.pts+=2}else{b.w++;a.l++;b.pts+=2;}}});
+ stats.sort((a,b)=>b.pts-a.pts||b.w-a.w);
+ box.innerHTML=`<div class="tablewrap"><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr>${stats.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td><b>${x.pts}</b></td><td>—</td></tr>`).join('')}</table></div><p class="muted">NRR হিসাবের জন্য দুই ইনিংসের সম্পূর্ণ score এবং innings completion/overs data প্রয়োজন। Match winner না থাকলে পয়েন্ট দেওয়া হবে না।</p>`;
+}
+async function initRealtime(){db.channel('sinamm-live').on('postgres_changes',{event:'*',schema:'public',table:'live_scores'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'ball_events'},()=>{loadAll();loadScorecard()}).subscribe();}
 loadAll();initRealtime();
 </script></body></html>
