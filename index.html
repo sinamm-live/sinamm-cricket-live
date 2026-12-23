@@ -21,7 +21,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}th,td{t
 input,select{padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0;max-width:100%;width:100%}
 label{display:block;font-size:13px;color:#475569;font-weight:600;margin:5px 0}.action{background:#1257a5;color:white;border:0;border-radius:7px;padding:11px 15px;cursor:pointer;font-weight:bold;margin:4px 3px 4px 0}
 .action.secondary{background:#475569}.action.danger{background:#b91c1c}.action:disabled{opacity:.5;cursor:not-allowed}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.match{padding:13px 0;border-bottom:1px solid #e8edf4}.score{font-size:25px;font-weight:bold}.status{color:#0f766e;font-weight:bold;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.match{padding:13px 0;border-bottom:1px solid #e8edf4}.match-open{display:block;width:100%;text-align:left;background:#fff;border:0;border-radius:9px;padding:13px;cursor:pointer;color:inherit}.match-open:hover{background:#f1f5f9}.match-open:focus{outline:2px solid #1768a8}.score{font-size:25px;font-weight:bold}.status{color:#0f766e;font-weight:bold;font-size:12px}
 .scoreboard{background:#071b3a;color:#fff;border-radius:12px;padding:20px;margin:10px 0}.scoreboard .score{font-size:32px}.scoreboard small{color:#cbd5e1}
 .ballbuttons{display:grid;grid-template-columns:repeat(4,minmax(55px,1fr));gap:8px;margin:12px 0}.ballbuttons button{padding:14px 5px;border:0;border-radius:8px;background:#e5edf8;color:#102b55;font-weight:800;cursor:pointer}.ballbuttons button.wicket{background:#fee2e2;color:#991b1b}.ballbuttons button.extra{background:#fef3c7;color:#92400e}
 .msg{padding:10px;background:#f1f5f9;border-radius:8px;margin-top:10px;white-space:pre-wrap}.success{color:#166534}.error{color:#b91c1c}
@@ -62,7 +62,8 @@ const SUPABASE_URL="https://cebyadjnitzffqsmgguz.supabase.co";
 const SUPABASE_KEY="sb_publishable_AT7PnhnvGHzd67G6ugAlig_0c8_qvLZ";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let matchesCache=[],teamsCache=[],scoresCache=[],eventsCache=[];
-function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='points')renderPoints();if(id==='live'&&matchesCache.length)loadScorecard();}
+function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let active=btn||document.querySelector(`nav button[onclick=\"show('${id}',this)\"]`);if(active)active.classList.add('active');if(id==='points')renderPoints();if(id==='live'&&matchesCache.length&&document.getElementById('scorecard-match').value)loadScorecard();}
+function openMatch(matchId){show('live',document.querySelectorAll('nav button')[1]);let sel=document.getElementById('scorecard-match');sel.value=String(matchId);loadScorecard();document.getElementById('scorecard').scrollIntoView({behavior:'smooth',block:'start'});}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function overText(balls){return Math.floor(balls/6)+'.'+(balls%6)}
 function getOversCount(s){let a=String(s??'0').split('.');return (Number(a[0])||0)*6+(Number(a[1])||0)}
@@ -72,7 +73,7 @@ async function loadAll(){
  teamsCache=t.data||[];matchesCache=m.data||[];scoresCache=s.data||[];
  document.getElementById('team-list').innerHTML=teamsCache.map(x=>`<div class="team">${esc(x.name)}</div>`).join('');
  const scoreMap=Object.fromEntries(scoresCache.map(x=>[x.match_id,x]));
- const rows=matchesCache.map(x=>{let z=scoreMap[x.id];return `<div class="match"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span></div>`}).join('');
+ const rows=matchesCache.map(x=>{let z=scoreMap[x.id];return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span><br><span class="badge">View Match Details →</span></button></div>`}).join('');
  document.getElementById('fixture-list').innerHTML=rows;document.getElementById('live-list').innerHTML=rows;document.getElementById('home-live').innerHTML=rows;
  const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(x.match_number)}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
  document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
