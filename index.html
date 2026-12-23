@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SINAMM Night Cricket Tournament</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}
+header{background:#071b3a;color:#fff;padding:22px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.brand{font-size:22px;font-weight:800}.sub{color:#b8c9e6;font-size:13px;margin-top:5px}
+.live{background:#e11d48;padding:8px 13px;border-radius:20px;font-weight:bold;font-size:12px}
+nav{background:#102b55;padding:0 5%;display:flex;gap:8px;overflow:auto}
+nav button{background:transparent;border:0;color:#dce8ff;padding:14px 16px;cursor:pointer;font-weight:bold}
+nav button.active{color:#fff;border-bottom:3px solid #f6b800}
+main{max-width:1100px;margin:25px auto;padding:0 16px}
+.hero{background:linear-gradient(120deg,#0d3266,#1768a8);color:white;border-radius:16px;padding:28px;margin-bottom:20px}
+.hero h1{margin:0 0 8px;font-size:28px}.hero p{margin:0;color:#dbeafe}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}
+.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 3px 14px #102b5510}
+.kicker{color:#64748b;font-size:12px;font-weight:bold;text-transform:uppercase}.big{font-size:25px;font-weight:800;margin-top:8px}
+.section{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 3px 14px #102b5510}
+h2{margin:0 0 14px;font-size:19px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e8edf4}th{color:#64748b;background:#f8fafc}
+.tag{font-size:11px;font-weight:bold;color:#0f766e;background:#ccfbf1;padding:5px 8px;border-radius:12px}
+.muted{color:#64748b;font-size:13px}.teamlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.team{background:#f8fafc;border:1px solid #e5eaf2;border-radius:9px;padding:12px;font-weight:bold}
+footer{text-align:center;color:#718096;padding:25px;font-size:12px}
+@media(max-width:600px){.hero h1{font-size:22px}header{gap:12px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">🏏 SINAMM NIGHT CRICKET</div><div class="sub">SINAMM Night Cricket Tournament · 2026</div></div><div class="live">● TOURNAMENT HUB</div></header>
+<nav><button class="active" onclick="show('home',this)">Home</button><button onclick="show('fixtures',this)">Fixtures</button><button onclick="show('points',this)">Points Table</button><button onclick="show('teams',this)">Teams</button></nav>
+<main>
+<section id="home">
+<div class="hero"><h1>SINAMM Night Cricket Tournament</h1><p>২৩–৩১ ডিসেম্বর ২০২৬ · প্রতিদিন সন্ধ্যা ৬:০০টা থেকে</p></div>
+<div class="cards"><div class="card"><div class="kicker">Teams</div><div class="big">06</div></div><div class="card"><div class="kicker">Group Matches</div><div class="big">15</div></div><div class="card"><div class="kicker">Overs</div><div class="big">08</div></div><div class="card"><div class="kicker">Points per Win</div><div class="big">2</div></div></div>
+<div class="section"><h2>Next Fixtures</h2><p>২৩ ডিসেম্বর ২০২৬ — Silent Killers vs Vendor Gladiators</p><p>২৩ ডিসেম্বর ২০২৬ — Royal Strikers vs Super Titans</p><p>২৩ ডিসেম্বর ২০২৬ — Shadow Warriors vs Power Hitters</p><p class="muted">লাইভ স্কোর ও বল-বাই-বল আপডেট যুক্ত করতে পরবর্তী ধাপে ডাটাবেজ সংযোগ করা হবে।</p></div>
+</section>
+<section id="fixtures" style="display:none"><div class="section"><h2>Group Stage Fixtures</h2><table><tr><th>Date</th><th>Match</th><th>Status</th></tr>
+<tr><td>23-Dec-2026</td><td>Silent Killers vs Vendor Gladiators</td><td>Scheduled</td></tr>
+<tr><td>23-Dec-2026</td><td>Royal Strikers vs Super Titans</td><td>Scheduled</td></tr>
+<tr><td>23-Dec-2026</td><td>Shadow Warriors vs Power Hitters</td><td>Scheduled</td></tr>
+<tr><td>24-Dec-2026</td><td>Silent Killers vs Super Titans</td><td>Scheduled</td></tr>
+<tr><td>24-Dec-2026</td><td>Vendor Gladiators vs Power Hitters</td><td>Scheduled</td></tr>
+<tr><td>24-Dec-2026</td><td>Royal Strikers vs Shadow Warriors</td><td>Scheduled</td></tr>
+<tr><td>25-Dec-2026</td><td>Silent Killers vs Power Hitters</td><td>Scheduled</td></tr>
+<tr><td>25-Dec-2026</td><td>Super Titans vs Shadow Warriors</td><td>Scheduled</td></tr>
+<tr><td>25-Dec-2026</td><td>Vendor Gladiators vs Royal Strikers</td><td>Scheduled</td></tr>
+<tr><td>26-Dec-2026</td><td>Silent Killers vs Shadow Warriors</td><td>Scheduled</td></tr>
+<tr><td>26-Dec-2026</td><td>Power Hitters vs Royal Strikers</td><td>Scheduled</td></tr>
+<tr><td>26-Dec-2026</td><td>Super Titans vs Vendor Gladiators</td><td>Scheduled</td></tr>
+<tr><td>27-Dec-2026</td><td>Silent Killers vs Royal Strikers</td><td>Scheduled</td></tr>
+<tr><td>27-Dec-2026</td><td>Shadow Warriors vs Vendor Gladiators</td><td>Scheduled</td></tr>
+<tr><td>27-Dec-2026</td><td>Power Hitters vs Super Titans</td><td>Scheduled</td></tr></table></div>
+<div class="section"><h2>Knockout</h2><p>28-Dec: Eliminator (3rd vs 4th) · Semi-Final 1 (1st vs 2nd)</p><p>29-Dec: Semi-Final 2</p><p>31-Dec: Final</p></div></section>
+<section id="points" style="display:none"><div class="section"><h2>Points Table</h2><p class="muted">ডাটাবেজ সংযোগের পর ম্যাচের ফলাফল অনুযায়ী টেবিল স্বয়ংক্রিয়ভাবে আপডেট হবে।</p><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr><tr><td>Silent Killers</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Royal Strikers</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Shadow Warriors</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Power Hitters</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Super Titans</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Vendor Gladiators</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr></table></div></section>
+<section id="teams" style="display:none"><div class="section"><h2>Participating Teams</h2><div class="teamlist"><div class="team">Silent Killers</div><div class="team">Royal Strikers</div><div class="team">Shadow Warriors</div><div class="team">Power Hitters</div><div class="team">Super Titans</div><div class="team">Vendor Gladiators</div></div></div><div class="section"><h2>Squads received</h2><p><b>Shadow Warriors:</b> Tariqul Islam, Tushar Imran, Abu Hanif, AB Siddik, Sohidul Islam, Menhajul Islam, Pranto, Cironjeet, Al Mahmood, Bejoy Kumar.</p><p><b>Power Hitters:</b> Nur Uddin, Shamim, Jashim, Baccu, Limon, Shakib, Ahmod, Hashem, Saiful, Guljar.</p></div></section>
+</main><footer>SINAMM Night Cricket Tournament · Website starter demo</footer>
+<script>function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active')}</script>
+</body></html>

@@ -1,0 +1,2 @@
+-- Starter schema placeholder for later Supabase setup.
+-- Do not paste passwords or private API keys into a public GitHub repository.
