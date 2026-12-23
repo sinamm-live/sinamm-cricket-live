@@ -1,4 +1,9 @@
 # SINAMM Night Cricket Tournament
-Static website starter. Open `index.html` in a browser or publish it using GitHub Pages.
+Updated Supabase-connected frontend starter.
 
-Note: This is currently a display-only starter. Shared live scoring, admin login, realtime database sync, and secure permissions still need to be connected before tournament use.
+1. Upload `index.html` to the root of your GitHub repository, replacing the old file.
+2. Run `admin-security.sql` only after creating an Admin user in Supabase Authentication.
+3. Add the Admin user's UUID to `public.admin_users` from the Supabase SQL Editor.
+4. The frontend reads fixtures, teams, and live scores from Supabase and subscribes to Realtime changes.
+
+IMPORTANT: The publishable key in the frontend is intended for browser use. Never expose a Supabase secret/service_role key. Admin write policies remain unavailable until you run the admin SQL and add an authorized user.

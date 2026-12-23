@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SINAMM Night Cricket Tournament</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}
 header{background:#071b3a;color:#fff;padding:22px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
@@ -16,45 +16,75 @@ main{max-width:1100px;margin:25px auto;padding:0 16px}
 .hero{background:linear-gradient(120deg,#0d3266,#1768a8);color:white;border-radius:16px;padding:28px;margin-bottom:20px}
 .hero h1{margin:0 0 8px;font-size:28px}.hero p{margin:0;color:#dbeafe}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}
-.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 3px 14px #102b5510}
+.card,.section{background:#fff;border-radius:12px;padding:18px;box-shadow:0 3px 14px #102b5510}
 .kicker{color:#64748b;font-size:12px;font-weight:bold;text-transform:uppercase}.big{font-size:25px;font-weight:800;margin-top:8px}
-.section{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 3px 14px #102b5510}
-h2{margin:0 0 14px;font-size:19px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e8edf4}th{color:#64748b;background:#f8fafc}
-.tag{font-size:11px;font-weight:bold;color:#0f766e;background:#ccfbf1;padding:5px 8px;border-radius:12px}
+.section{margin:16px 0}h2{margin:0 0 14px;font-size:19px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e8edf4}th{color:#64748b;background:#f8fafc}
 .muted{color:#64748b;font-size:13px}.teamlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .team{background:#f8fafc;border:1px solid #e5eaf2;border-radius:9px;padding:12px;font-weight:bold}
+input,select{padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0;max-width:100%}
+.action{background:#1257a5;color:white;border:0;border-radius:7px;padding:10px 15px;cursor:pointer;font-weight:bold}
+.match{padding:12px 0;border-bottom:1px solid #e8edf4}.score{font-size:22px;font-weight:bold}.status{color:#0f766e;font-weight:bold;font-size:12px}
 footer{text-align:center;color:#718096;padding:25px;font-size:12px}
 @media(max-width:600px){.hero h1{font-size:22px}header{gap:12px}}
 </style>
 </head>
 <body>
-<header><div><div class="brand">🏏 SINAMM NIGHT CRICKET</div><div class="sub">SINAMM Night Cricket Tournament · 2026</div></div><div class="live">● TOURNAMENT HUB</div></header>
-<nav><button class="active" onclick="show('home',this)">Home</button><button onclick="show('fixtures',this)">Fixtures</button><button onclick="show('points',this)">Points Table</button><button onclick="show('teams',this)">Teams</button></nav>
+<header><div><div class="brand">🏏 SINAMM NIGHT CRICKET</div><div class="sub">SINAMM Night Cricket Tournament · 2026</div></div><div class="live">● LIVE SCORE HUB</div></header>
+<nav><button class="active" onclick="show('home',this)">Home</button><button onclick="show('live',this)">Live Score</button><button onclick="show('fixtures',this)">Fixtures</button><button onclick="show('points',this)">Points Table</button><button onclick="show('teams',this)">Teams</button><button onclick="show('admin',this)">Admin</button></nav>
 <main>
-<section id="home">
-<div class="hero"><h1>SINAMM Night Cricket Tournament</h1><p>২৩–৩১ ডিসেম্বর ২০২৬ · প্রতিদিন সন্ধ্যা ৬:০০টা থেকে</p></div>
+<section id="home"><div class="hero"><h1>SINAMM Night Cricket Tournament</h1><p>২৩–৩১ ডিসেম্বর ২০২৬ · প্রতিদিন সন্ধ্যা ৬:০০টা থেকে</p></div>
 <div class="cards"><div class="card"><div class="kicker">Teams</div><div class="big">06</div></div><div class="card"><div class="kicker">Group Matches</div><div class="big">15</div></div><div class="card"><div class="kicker">Overs</div><div class="big">08</div></div><div class="card"><div class="kicker">Points per Win</div><div class="big">2</div></div></div>
-<div class="section"><h2>Next Fixtures</h2><p>২৩ ডিসেম্বর ২০২৬ — Silent Killers vs Vendor Gladiators</p><p>২৩ ডিসেম্বর ২০২৬ — Royal Strikers vs Super Titans</p><p>২৩ ডিসেম্বর ২০২৬ — Shadow Warriors vs Power Hitters</p><p class="muted">লাইভ স্কোর ও বল-বাই-বল আপডেট যুক্ত করতে পরবর্তী ধাপে ডাটাবেজ সংযোগ করা হবে।</p></div>
-</section>
-<section id="fixtures" style="display:none"><div class="section"><h2>Group Stage Fixtures</h2><table><tr><th>Date</th><th>Match</th><th>Status</th></tr>
-<tr><td>23-Dec-2026</td><td>Silent Killers vs Vendor Gladiators</td><td>Scheduled</td></tr>
-<tr><td>23-Dec-2026</td><td>Royal Strikers vs Super Titans</td><td>Scheduled</td></tr>
-<tr><td>23-Dec-2026</td><td>Shadow Warriors vs Power Hitters</td><td>Scheduled</td></tr>
-<tr><td>24-Dec-2026</td><td>Silent Killers vs Super Titans</td><td>Scheduled</td></tr>
-<tr><td>24-Dec-2026</td><td>Vendor Gladiators vs Power Hitters</td><td>Scheduled</td></tr>
-<tr><td>24-Dec-2026</td><td>Royal Strikers vs Shadow Warriors</td><td>Scheduled</td></tr>
-<tr><td>25-Dec-2026</td><td>Silent Killers vs Power Hitters</td><td>Scheduled</td></tr>
-<tr><td>25-Dec-2026</td><td>Super Titans vs Shadow Warriors</td><td>Scheduled</td></tr>
-<tr><td>25-Dec-2026</td><td>Vendor Gladiators vs Royal Strikers</td><td>Scheduled</td></tr>
-<tr><td>26-Dec-2026</td><td>Silent Killers vs Shadow Warriors</td><td>Scheduled</td></tr>
-<tr><td>26-Dec-2026</td><td>Power Hitters vs Royal Strikers</td><td>Scheduled</td></tr>
-<tr><td>26-Dec-2026</td><td>Super Titans vs Vendor Gladiators</td><td>Scheduled</td></tr>
-<tr><td>27-Dec-2026</td><td>Silent Killers vs Royal Strikers</td><td>Scheduled</td></tr>
-<tr><td>27-Dec-2026</td><td>Shadow Warriors vs Vendor Gladiators</td><td>Scheduled</td></tr>
-<tr><td>27-Dec-2026</td><td>Power Hitters vs Super Titans</td><td>Scheduled</td></tr></table></div>
-<div class="section"><h2>Knockout</h2><p>28-Dec: Eliminator (3rd vs 4th) · Semi-Final 1 (1st vs 2nd)</p><p>29-Dec: Semi-Final 2</p><p>31-Dec: Final</p></div></section>
-<section id="points" style="display:none"><div class="section"><h2>Points Table</h2><p class="muted">ডাটাবেজ সংযোগের পর ম্যাচের ফলাফল অনুযায়ী টেবিল স্বয়ংক্রিয়ভাবে আপডেট হবে।</p><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr><tr><td>Silent Killers</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Royal Strikers</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Shadow Warriors</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Power Hitters</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Super Titans</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr><tr><td>Vendor Gladiators</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0.000</td></tr></table></div></section>
-<section id="teams" style="display:none"><div class="section"><h2>Participating Teams</h2><div class="teamlist"><div class="team">Silent Killers</div><div class="team">Royal Strikers</div><div class="team">Shadow Warriors</div><div class="team">Power Hitters</div><div class="team">Super Titans</div><div class="team">Vendor Gladiators</div></div></div><div class="section"><h2>Squads received</h2><p><b>Shadow Warriors:</b> Tariqul Islam, Tushar Imran, Abu Hanif, AB Siddik, Sohidul Islam, Menhajul Islam, Pranto, Cironjeet, Al Mahmood, Bejoy Kumar.</p><p><b>Power Hitters:</b> Nur Uddin, Shamim, Jashim, Baccu, Limon, Shakib, Ahmod, Hashem, Saiful, Guljar.</p></div></section>
-</main><footer>SINAMM Night Cricket Tournament · Website starter demo</footer>
-<script>function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active')}</script>
-</body></html>
+<div class="section"><h2>Latest Match Updates</h2><div id="home-live" class="muted">Database থেকে স্কোর লোড হচ্ছে…</div></div></section>
+<section id="live" style="display:none"><div class="section"><h2>Live Score</h2><div id="live-list">স্কোর লোড হচ্ছে…</div></div></section>
+<section id="fixtures" style="display:none"><div class="section"><h2>Fixtures</h2><div id="fixture-list">Fixture লোড হচ্ছে…</div></div></section>
+<section id="points" style="display:none"><div class="section"><h2>Points Table</h2><p class="muted">ম্যাচের ফলাফল যোগ হলে পয়েন্ট টেবিল অটোমেটিক হিসাবের ব্যবস্থা পরবর্তী ধাপে যুক্ত হবে।</p><div id="points-list">Points Table প্রস্তুত হচ্ছে…</div></div></section>
+<section id="teams" style="display:none"><div class="section"><h2>Participating Teams</h2><div class="teamlist" id="team-list">Teams লোড হচ্ছে…</div><p class="muted">Squad list database-এ সংরক্ষিত আছে।</p></div></section>
+<section id="admin" style="display:none"><div class="section"><h2>Admin Login</h2><p class="muted">শুধুমাত্র অনুমোদিত Admin লগইন করতে পারবেন। আগে Supabase Authentication-এ Admin user তৈরি ও SQL দিয়ে অনুমোদন করতে হবে।</p>
+<div id="auth-box"><input id="email" type="email" placeholder="Admin email"><br><input id="password" type="password" placeholder="Password"><br><button class="action" onclick="login()">Login</button><p id="auth-msg" class="muted"></p></div>
+<div id="admin-box" style="display:none"><p id="who"></p><h3>Score Update</h3><select id="match-select"></select><br><label>Runs <input id="runs" type="number" min="0" value="0"></label><label>Wickets <input id="wickets" type="number" min="0" max="10" value="0"></label><label>Overs <input id="overs" type="text" value="0.0"></label><br><button class="action" onclick="saveScore()">Save Score</button> <button class="action" onclick="logout()">Logout</button><p id="save-msg" class="muted"></p></div>
+</div></section>
+</main><footer>SINAMM Night Cricket Tournament · Live data powered by Supabase</footer>
+<script>
+const SUPABASE_URL = "https://cebyadjnitzffqsmgguz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_AT7PnhnvGHzd67G6ugAlig_0c8_qvLZ";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let matchesCache=[];
+function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadAll(){
+ const [teams,fixtures,scores,players]=await Promise.all([
+ db.from('teams').select('*').order('name'),
+ db.from('matches').select('*').order('match_date').order('match_number'),
+ db.from('live_scores').select('*'),
+ db.from('players').select('*').order('player_name')
+ ]);
+ if(teams.error||fixtures.error||scores.error||players.error){console.error(teams.error,fixtures.error,scores.error,players.error);document.getElementById('home-live').textContent='Database data পড়তে সমস্যা হচ্ছে। Supabase RLS/Policy পরীক্ষা করুন।';return;}
+ matchesCache=fixtures.data||[];
+ document.getElementById('team-list').innerHTML=(teams.data||[]).map(t=>`<div class="team">${esc(t.name)}</div>`).join('');
+ const scoreMap=Object.fromEntries((scores.data||[]).map(s=>[s.match_id,s]));
+ document.getElementById('fixture-list').innerHTML=matchesCache.map(m=>`<div class="match"><b>${esc(m.match_date)} · Match ${m.match_number}</b><br>${esc(m.team_a)} vs ${esc(m.team_b)} <span class="muted">· ${esc(m.stage)} · ${esc(m.status)}</span></div>`).join('');
+ const rendered=matchesCache.map(m=>{let s=scoreMap[m.id];return `<div class="match"><b>${esc(m.team_a)} vs ${esc(m.team_b)}</b><br>${s?`<span class="score">${s.runs}/${s.wickets}</span> <span class="muted">(${esc(s.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(m.status)}</span></div>`;}).join('');
+ document.getElementById('live-list').innerHTML=rendered;
+ document.getElementById('home-live').innerHTML=rendered||'এখনো কোনো স্কোর নেই।';
+ document.getElementById('match-select').innerHTML=matchesCache.map(m=>`<option value="${m.id}">${esc(m.match_number)}. ${esc(m.team_a)} vs ${esc(m.team_b)}</option>`).join('');
+ const playerCounts=Object.fromEntries((players.data||[]).map(p=>[p.team_id,(Object.fromEntries([]))]));
+}
+async function login(){
+ const email=document.getElementById('email').value,password=document.getElementById('password').value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ document.getElementById('auth-msg').textContent=error?error.message:'Login successful';
+ if(!error){document.getElementById('auth-box').style.display='none';document.getElementById('admin-box').style.display='block';document.getElementById('who').textContent='Logged in: '+data.user.email;}
+}
+async function logout(){await db.auth.signOut();document.getElementById('auth-box').style.display='block';document.getElementById('admin-box').style.display='none';}
+async function saveScore(){
+ const match_id=Number(document.getElementById('match-select').value),runs=Number(document.getElementById('runs').value),wickets=Number(document.getElementById('wickets').value),overs=document.getElementById('overs').value;
+ const {error}=await db.from('live_scores').upsert({match_id,runs,wickets,overs,updated_at:new Date().toISOString()});
+ document.getElementById('save-msg').textContent=error?'Save failed: '+error.message:'Score saved. Refreshing…';
+ if(!error)await loadAll();
+}
+async function initRealtime(){
+ db.channel('public-live-scores').on('postgres_changes',{event:'*',schema:'public',table:'live_scores'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).subscribe();
+}
+loadAll();initRealtime();
+</script></body></html>
