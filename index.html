@@ -132,7 +132,7 @@ async function loadAll(){
   return `<div class="team">${esc(team.name)}<small>${names.length?`Squad (${names.length})`:'Squad player পাওয়া যায়নি'}</small>${names.length?`<ol class="squad-list">${names.map(n=>`<li>${esc(n)}</li>`).join('')}</ol>`:''}</div>`;
  }).join('');
  const scoreMap=Object.fromEntries(scoresCache.map(x=>[x.match_id,x]));
- const fixtureRows=matchesCache.map(x=>{let result=x.status==='Completed'&&x.winner?`<div class="result-line">🏁 Result: <b>${esc(x.winner)} won</b></div>${renderMatchAward(x.id)}`:`<div class="muted">${esc(x.status||'Scheduled')}</div>`;return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${result}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
+ const fixtureRows=matchesCache.map(x=>{let result=x.status==='Completed'&&x.winner?`<div class="result-line">🏁 Result: <b>${getMatchResultText(x)}</b></div>${renderMatchAward(x.id)}`:`<div class="muted">${esc(x.status||'Scheduled')}</div>`;return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${result}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
  const liveRows=matchesCache.map(x=>{let z=scoreMap[x.id];return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span><br><span class="badge">View Match Details →</span></button></div>`}).join('');
  document.getElementById('fixture-list').innerHTML=fixtureRows;document.getElementById('live-list').innerHTML=liveRows;document.getElementById('home-live').innerHTML=liveRows;renderTournamentAwards();
  const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(x.match_number)}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
@@ -148,6 +148,15 @@ function getMatchPerformance(matchId){
   const bowler=(e.bowler||'').trim();if(bowler){perf[bowler]??={runs:0,wickets:0};if(e.is_wicket&&!['Run out','Retired hurt','Obstructing the field'].includes(e.wicket_type))perf[bowler].wickets++;}
  }
  return Object.entries(perf).map(([name,v])=>({name,...v,points:v.runs+v.wickets*20})).sort((a,b)=>b.points-a.points||b.runs-a.runs||b.wickets-a.wickets);
+}
+function getMatchResultText(m){
+ const ev=awardEventsCache.filter(e=>String(e.match_id)===String(m.id));
+ if(!m||m.status!=='Completed'||!m.winner)return '';
+ const innings=[1,2].map(n=>{const a=ev.filter(e=>Number(e.innings)===n);return {runs:a.reduce((t,e)=>t+(Number(e.total_runs)||0),0),wickets:a.filter(e=>e.is_wicket).length,batting:a.find(e=>e.batting_team)?.batting_team||''};});
+ if(!ev.length||!innings[0].batting||!innings[1].batting)return `${esc(m.winner)} won`;
+ const winnerBattedFirst=innings[0].batting===m.winner;
+ if(winnerBattedFirst){const margin=Math.max(0,innings[0].runs-innings[1].runs);return `${esc(m.winner)} won by ${margin} runs`;}
+ const wicketsLeft=Math.max(0,7-innings[1].wickets);return `${esc(m.winner)} won by ${wicketsLeft} wickets`;
 }
 function renderMatchAward(matchId){
  const m=matchesCache.find(x=>String(x.id)===String(matchId));if(!m||m.status!=='Completed')return '';
