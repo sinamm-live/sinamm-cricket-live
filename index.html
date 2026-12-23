@@ -49,7 +49,7 @@ footer{text-align:center;color:#718096;padding:25px;font-size:12px}
 <div id="admin-box" style="display:none">
 <p id="who"></p><h2>Live Match Control</h2>
 <label>Select Match<select id="match-select" onchange="loadAdminMatch()"></select></label>
-<div class="grid"><label>Match Status<select id="match-status"><option>Scheduled</option><option>Live</option><option>Innings Break</option><option>Completed</option><option>Abandoned</option></select></label><label>Innings<select id="innings"><option value="1">1st Innings</option><option value="2">2nd Innings</option></select></label><label>Batting Team<input id="batting-team" placeholder="Batting team name"></label><label>Striker<input id="striker" placeholder="Striker name"></label><label>Non-striker<input id="non-striker" placeholder="Non-striker name"></label><label>Bowler<input id="bowler" placeholder="Bowler name"></label></div>
+<div class="grid"><label>Match Status<select id="match-status"><option>Scheduled</option><option>Live</option><option>Innings Break</option><option>Completed</option><option>Abandoned</option></select></label><label>Innings<select id="innings"><option value="1">1st Innings</option><option value="2">2nd Innings</option></select></label><label>Batting Team<input id="batting-team" placeholder="Batting team name"></label><label>Striker<input id="striker" placeholder="Striker name"></label><label>Non-striker<input id="non-striker" placeholder="Non-striker name"></label><label>Bowler<input id="bowler" placeholder="Bowler name"></label><label>Match Winner<select id="match-winner"><option value="">Select winner (required when Completed)</option></select></label></div>
 <h3>Record Next Ball</h3><p class="muted">Normal ball-এর Runs নির্বাচন করুন। Wicket বা Extra হলে নিচের আলাদা বাটন ব্যবহার করুন।</p>
 <div class="ballbuttons"><button onclick="recordBall(0)">0 Run</button><button onclick="recordBall(1)">1 Run</button><button onclick="recordBall(2)">2 Runs</button><button onclick="recordBall(3)">3 Runs</button><button onclick="recordBall(4)">4 Runs</button><button onclick="recordBall(6)">6 Runs</button><button class="extra" onclick="recordExtra('wide')">Wide +1</button><button class="extra" onclick="recordExtra('no_ball')">No Ball +1</button><button class="extra" onclick="recordExtra('bye')">Bye</button><button class="extra" onclick="recordExtra('leg_bye')">Leg Bye</button><button class="wicket" onclick="recordWicket()">Wicket</button><button class="secondary" onclick="undoBall()">Undo Last Ball</button></div>
 <label>Extra / Wicket runs (Bye, Leg Bye, Wide/No-ball additional runs)<input id="extra-runs" type="number" min="0" value="0"></label>
@@ -83,10 +83,10 @@ async function loadAll(){
 }
 function selectedMatch(){return matchesCache.find(x=>String(x.id)===String(document.getElementById('match-select').value))}
 function setMsg(s,ok=true){let el=document.getElementById('save-msg');el.textContent=s;el.className='msg '+(ok?'success':'error')}
-function loadAdminMatch(){let m=selectedMatch();if(!m)return;document.getElementById('match-status').value=m.status||'Scheduled';document.getElementById('batting-team').value=m.batting_team||m.team_a||'';}
+function loadAdminMatch(){let m=selectedMatch();if(!m)return;document.getElementById('match-status').value=m.status||'Scheduled';document.getElementById('batting-team').value=m.batting_team||m.team_a||'';let w=document.getElementById('match-winner');w.innerHTML='<option value="">Select winner (required when Completed)</option>'+[m.team_a,m.team_b].filter(Boolean).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');w.value=m.winner||'';}
 async function login(){let email=document.getElementById('email').value,password=document.getElementById('password').value;let {data,error}=await db.auth.signInWithPassword({email,password});document.getElementById('auth-msg').textContent=error?error.message:'Login successful';if(!error){document.getElementById('auth-box').style.display='none';document.getElementById('admin-box').style.display='block';document.getElementById('who').textContent='Logged in: '+data.user.email;}}
 async function logout(){await db.auth.signOut();document.getElementById('auth-box').style.display='block';document.getElementById('admin-box').style.display='none';}
-async function saveMatchStatus(){let m=selectedMatch();if(!m)return;let status=document.getElementById('match-status').value,batting_team=document.getElementById('batting-team').value.trim();let {error}=await db.from('matches').update({status,batting_team}).eq('id',m.id);if(error){setMsg('Status save failed: '+error.message,false);return;}setMsg('Match status saved.');await loadAll();}
+async function saveMatchStatus(){let m=selectedMatch();if(!m)return;let status=document.getElementById('match-status').value,batting_team=document.getElementById('batting-team').value.trim(),winner=document.getElementById('match-winner').value;if(status==='Completed'&&!winner){setMsg('Completed করার আগে Match Winner নির্বাচন করুন।',false);return;}let {error}=await db.from('matches').update({status,batting_team,winner:winner||null}).eq('id',m.id);if(error){setMsg('Status save failed: '+error.message,false);return;}setMsg('Match status saved.');await loadAll();if(status==='Completed'){await loadAll();await updateKnockoutFixtures();await updateKnockoutProgression();await loadAll();}}
 async function fetchEvents(matchId){let {data,error}=await db.from('ball_events').select('*').eq('match_id',matchId).order('created_at',{ascending:true});if(error){console.error(error);return [];}return data||[];}
 async function currentState(matchId,inn){let es=await fetchEvents(matchId);let list=es.filter(e=>Number(e.innings)===Number(inn));let runs=list.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let wk=list.filter(e=>e.is_wicket).length;let legal=list.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;return {events:list,runs,wk,legal,overs:overText(legal)};}
 async function writeScore(m,inn){let st=await currentState(m.id,inn);let {error}=await db.from('live_scores').upsert({match_id:Number(m.id),runs:st.runs,wickets:st.wk,overs:st.overs,updated_at:new Date().toISOString()},{onConflict:'match_id'});if(error)throw error;return st;}
@@ -137,13 +137,76 @@ async function loadScorecard(){
  }
  box.innerHTML=html;
 }
+async function getStandings(){
+ const done=matchesCache.filter(m=>m.stage==='Group'&&m.status==='Completed'&&m.winner);
+ const stats=teamsCache.map(t=>({name:t.name,p:0,w:0,l:0,pts:0,scored:0,forBalls:0,conceded:0,againstBalls:0,nrr:0}));
+ if(!done.length)return stats;
+ const ids=done.map(m=>m.id);
+ const {data:events,error}=await db.from('ball_events').select('*').in('match_id',ids).order('created_at',{ascending:true});
+ if(error)console.warn('NRR events load:',error.message);
+ for(const m of done){
+  const a=stats.find(x=>x.name===m.team_a),b=stats.find(x=>x.name===m.team_b);
+  if(!a||!b)continue;
+  a.p++;b.p++;
+  if(m.winner===a.name){a.w++;b.l++;a.pts+=2;}else if(m.winner===b.name){b.w++;a.l++;b.pts+=2;}
+  const matchEvents=(events||[]).filter(e=>Number(e.match_id)===Number(m.id));
+  for(const team of [a,b]){
+   const own=matchEvents.filter(e=>e.batting_team===team.name);
+   const opp=matchEvents.filter(e=>e.batting_team && e.batting_team!==team.name);
+   const ownRuns=own.reduce((v,e)=>v+(Number(e.total_runs)||0),0);
+   const oppRuns=opp.reduce((v,e)=>v+(Number(e.total_runs)||0),0);
+   const ownLegal=own.filter(e=>!['wide','no_ball'].includes((e.extra_type||'').toLowerCase())).length;
+   const oppLegal=opp.filter(e=>!['wide','no_ball'].includes((e.extra_type||'').toLowerCase())).length;
+   const ownWickets=own.filter(e=>e.is_wicket).length,oppWickets=opp.filter(e=>e.is_wicket).length;
+   a===team ? (team.scored+=ownRuns,team.forBalls+=(ownWickets>=10?48:ownLegal),team.conceded+=oppRuns,team.againstBalls+=(oppWickets>=10?48:oppLegal)) : (team.scored+=ownRuns,team.forBalls+=(ownWickets>=10?48:ownLegal),team.conceded+=oppRuns,team.againstBalls+=(oppWickets>=10?48:oppLegal));
+  }
+ }
+ stats.forEach(x=>{x.nrr=(x.forBalls?x.scored/(x.forBalls/6):0)-(x.againstBalls?x.conceded/(x.againstBalls/6):0);});
+ return stats.sort((a,b)=>b.pts-a.pts||b.nrr-a.nrr||b.w-a.w);
+}
 async function renderPoints(){
  let box=document.getElementById('points-list');if(!teamsCache.length){box.textContent='Teams load হয়নি।';return;}
- let done=matchesCache.filter(m=>m.stage==='Group'&&m.status==='Completed'),scores=scoresCache;
- let stats=teamsCache.map(t=>({name:t.name,p:0,w:0,l:0,pts:0,forRuns:0,forBalls:0,againstRuns:0,againstBalls:0}));
- done.forEach(m=>{let a=stats.find(x=>x.name===m.team_a),b=stats.find(x=>x.name===m.team_b);let s=scores.find(x=>Number(x.match_id)===Number(m.id));if(!a||!b||!s)return;let winner=m.winner||null;if(winner){a.p++;b.p++;if(winner===a.name){a.w++;b.l++;a.pts+=2}else{b.w++;a.l++;b.pts+=2;}}});
- stats.sort((a,b)=>b.pts-a.pts||b.w-a.w);
- box.innerHTML=`<div class="tablewrap"><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr>${stats.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td><b>${x.pts}</b></td><td>—</td></tr>`).join('')}</table></div><p class="muted">NRR হিসাবের জন্য দুই ইনিংসের সম্পূর্ণ score এবং innings completion/overs data প্রয়োজন। Match winner না থাকলে পয়েন্ট দেওয়া হবে না।</p>`;
+ box.innerHTML='Points ও NRR হিসাব হচ্ছে…';
+ const stats=await getStandings();
+ box.innerHTML=`<div class="tablewrap"><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr>${stats.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td><b>${x.pts}</b></td><td>${x.nrr.toFixed(3)}</td></tr>`).join('')}</table></div><p class="muted">Points: Win = 2. NRR ball_events-এর batting_team, total_runs ও legal deliveries থেকে হিসাব হয়। ১০ উইকেটে অলআউট হলে ৮ ওভার (৪৮ বল) ধরা হয়।</p>`;
+}
+async function updateKnockoutFixtures(){
+ const groups=matchesCache.filter(m=>m.stage==='Group');
+ if(groups.length!==15||groups.some(m=>m.status!=='Completed'||!m.winner)){setMsg('Automatic Qualification এখনো হয়নি: ১৫টি Group Match Completed এবং প্রতিটির Winner প্রয়োজন।',false);return false;}
+ const standings=await getStandings();
+ if(standings.length<6){setMsg('৬টি দলের Points Table পাওয়া যায়নি।',false);return false;}
+ const ko=matchesCache.filter(m=>m.stage!=='Group');
+ const findStage=(...names)=>ko.find(m=>names.includes(String(m.stage||'').toLowerCase().replace(/[\s-]/g,'')));
+ const elim=ko.find(m=>String(m.stage).toLowerCase()==='eliminator');
+ const sf1=ko.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal1');
+ const sf2=ko.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal2');
+ const final=ko.find(m=>String(m.stage).toLowerCase()==='final');
+ if(!elim||!sf1||!sf2||!final){setMsg('Knockout fixture stage name database-এ মিলছে না।',false);return false;}
+ const changes=[
+  [elim,{team_a:standings[2].name,team_b:standings[3].name}],
+  [sf1,{team_a:standings[0].name,team_b:standings[1].name}]
+ ];
+ const updates=[];
+ for(const [match,fields] of changes){updates.push(await db.from('matches').update(fields).eq('id',match.id));}
+ const elimWinner=elim.winner||null,sf1Winner=sf1.winner||null;
+ const sf1Loser=sf1Winner?(sf1Winner===sf1.team_a?sf1.team_b:sf1.team_a):null;
+ if(elimWinner&&sf1Loser)updates.push(await db.from('matches').update({team_a:sf1Loser,team_b:elimWinner}).eq('id',sf2.id));
+ if(sf1Winner)updates.push(await db.from('matches').update({team_a:sf1Winner}).eq('id',final.id));
+ if(sf2.winner)updates.push(await db.from('matches').update({team_b:sf2.winner}).eq('id',final.id));
+ const failed=updates.find(x=>x.error);
+ if(failed){setMsg('Automatic fixture update failed: '+failed.error.message,false);return false;}
+ setMsg('Group Stage complete! Eliminator ও Semi-final 1-এর দল Points/NRR অনুযায়ী বসানো হয়েছে। পরের Knockout match জিতলে পরবর্তী দলও বসবে।');
+ return true;
+}
+async function updateKnockoutProgression(){
+ const elim=matchesCache.find(m=>String(m.stage).toLowerCase()==='eliminator');
+ const sf1=matchesCache.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal1');
+ const sf2=matchesCache.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal2');
+ const final=matchesCache.find(m=>String(m.stage).toLowerCase()==='final');
+ if(!elim||!sf1||!sf2||!final)return;
+ if(elim.winner&&sf1.winner){const loser=sf1.winner===sf1.team_a?sf1.team_b:sf1.team_a;const {error}=await db.from('matches').update({team_a:loser,team_b:elim.winner}).eq('id',sf2.id);if(error)console.error(error);}
+ if(sf1.winner){const {error}=await db.from('matches').update({team_a:sf1.winner}).eq('id',final.id);if(error)console.error(error);}
+ if(sf2.winner){const {error}=await db.from('matches').update({team_b:sf2.winner}).eq('id',final.id);if(error)console.error(error);}
 }
 async function initRealtime(){db.channel('sinamm-live').on('postgres_changes',{event:'*',schema:'public',table:'live_scores'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'ball_events'},()=>{loadAll();loadScorecard()}).subscribe();}
 loadAll();initRealtime();
