@@ -107,6 +107,11 @@ footer{color:#b3c7e0}
 <label>Extra / Wicket runs (Bye, Leg Bye, Wide/No-ball additional runs)<input id="extra-runs" type="number" min="0" value="0"></label>
 <label>Wicket type (for wicket ball)<select id="wicket-type"><option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="Run out">Run out</option><option value="LBW">LBW</option><option value="Stumped">Stumped</option><option value="Hit wicket">Hit wicket</option><option value="Other">Other</option></select></label>
 <label>Dismissed batter (optional)<input id="dismissed-batter" placeholder="Dismissed player name"></label>
+<div id="next-batter-panel" class="section" style="display:none;border:1px solid #f59e0b;background:#fffbeb">
+<h3>Next Batsman Select</h3><p id="next-batter-note" class="muted">Wicket পড়েছে। Playing 8-এর বাকি খেলোয়াড় থেকে নতুন ব্যাটসম্যান নির্বাচন করুন।</p>
+<label>Next Batsman<select id="next-batter-select"><option value="">Select next batsman</option></select></label>
+<button class="action" onclick="applyNextBatter()">Confirm Next Batsman</button>
+</div>
 <button class="action" onclick="saveMatchStatus()">Save Match Status</button><button class="action secondary" onclick="logout()">Logout</button><p id="save-msg" class="msg muted"></p>
 </div></div></section>
 </main><footer>SINAMM Night Cricket Tournament · Live data powered by Supabase</footer>
@@ -145,7 +150,7 @@ async function loadAll(){
  document.getElementById('fixture-list').innerHTML=fixtureRows;document.getElementById('live-list').innerHTML=liveRows;document.getElementById('home-live').innerHTML=liveRows;renderTournamentAwards();
  const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(getDisplayMatchNumber(x))}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
  document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
- if(matchesCache.length)loadAdminMatch();
+ if(matchesCache.length)loadAdminMatch();refreshNextBatterPanel();
  renderPoints();
 }
 function getMatchPerformance(matchId){
@@ -222,7 +227,57 @@ async function writeScore(m,inn){let st=await currentState(m.id,inn);let {error}
 async function insertEvent(e){let {error}=await db.from('ball_events').insert(e);if(error)throw error;}
 async function recordBall(runs){await recordDelivery({batter_runs:runs,extra_type:null,extra_runs:0,total_runs:runs,is_wicket:false});}
 async function recordExtra(type){let x=Math.max(0,Number(document.getElementById('extra-runs').value)||0);let base=(type==='wide'||type==='no_ball')?1:0;await recordDelivery({batter_runs:0,extra_type:type,extra_runs:base+x,total_runs:base+x,is_wicket:false});}
-async function recordWicket(){await recordDelivery({batter_runs:0,extra_type:null,extra_runs:0,total_runs:0,is_wicket:true,wicket_type:document.getElementById('wicket-type').value,dismissed_batter:document.getElementById('dismissed-batter').value.trim()});}
+
+function playerName(p){return p.name||p.player_name||p.full_name||p.player||'';}
+function teamPlayers(teamName){
+ const team=teamsCache.find(t=>String(t.name)===String(teamName));
+ return playersCache.filter(p=>(team&&String(p.team_id)===String(team.id))||p.team_name===teamName||p.team===teamName||p.teamName===teamName).filter(p=>playerName(p));
+}
+function dismissedInningsEvents(events){return events.filter(e=>e.is_wicket&&e.dismissed_batter).map(e=>String(e.dismissed_batter).trim());}
+function refreshNextBatterPanel(){
+ const panel=document.getElementById('next-batter-panel');if(!panel)return;
+ const m=selectedMatch();if(!m){panel.style.display='none';return;}
+ const inn=Number(document.getElementById('innings').value);
+ const events=awardEventsCache.filter(e=>String(e.match_id)===String(m.id)&&Number(e.innings)===inn);
+ const wickets=events.filter(e=>e.is_wicket);
+ if(!wickets.length||wickets.length>=7){panel.style.display='none';return;}
+ const last=wickets[wickets.length-1],dismissed=String(last.dismissed_batter||'').trim();
+ if(!dismissed){panel.style.display='none';return;}
+ const bat=String(document.getElementById('batting-team').value||m.batting_team||m.team_a||'').trim();
+ const outNames=dismissedInningsEvents(events);
+ const currentlyAtCrease=new Set(events.length?[events[events.length-1].striker,events[events.length-1].non_striker].filter(Boolean):[]);
+ const pool=teamPlayers(bat).map(playerName).filter(n=>n&&!outNames.includes(n)&&!currentlyAtCrease.has(n));
+ // If player records are not available, keep the manual text entry workflow usable.
+ const select=document.getElementById('next-batter-select');
+ select.innerHTML='<option value="">Select next batsman</option>'+pool.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+ const isStriker=String(last.striker||'').trim()===dismissed;
+ const role=isStriker?'Striker':'Non-striker';
+ document.getElementById('next-batter-note').textContent=`${dismissed} OUT — ${displayWicketReason(last.wicket_type)}। ${role} position-এ নতুন ব্যাটসম্যান নির্বাচন করুন।`;
+ panel.style.display='block';
+}
+function displayWicketReason(type){
+ const t=String(type||'Wicket');
+ if(t.toLowerCase().includes('boundary out')||t.toLowerCase().includes('hit six'))return 'Hit Six';
+ return t;
+}
+async function applyNextBatter(){
+ const name=document.getElementById('next-batter-select').value;
+ if(!name){setMsg('Next Batsman নির্বাচন করুন।',false);return;}
+ const m=selectedMatch();if(!m)return;
+ const inn=Number(document.getElementById('innings').value);
+ const events=awardEventsCache.filter(e=>String(e.match_id)===String(m.id)&&Number(e.innings)===inn);
+ const last=[...events].reverse().find(e=>e.is_wicket);
+ if(!last){setMsg('সর্বশেষ Wicket পাওয়া যায়নি।',false);return;}
+ if(events.filter(e=>e.is_wicket).length>=7){setMsg('৭ উইকেট — ALL OUT। নতুন ব্যাটসম্যান নেওয়া যাবে না।',false);return;}
+ const dismissed=String(last.dismissed_batter||'').trim();
+ if(String(last.striker||'').trim()===dismissed)document.getElementById('striker').value=name;
+ else if(String(last.non_striker||'').trim()===dismissed)document.getElementById('non-striker').value=name;
+ else {setMsg('Dismissed batter-এর position শনাক্ত করা যায়নি। Striker/Non-striker ম্যানুয়ালি আপডেট করুন।',false);return;}
+ document.getElementById('dismissed-batter').value='';
+ document.getElementById('next-batter-panel').style.display='none';
+ setMsg(`${name} নতুন ব্যাটসম্যান হিসেবে ${String(last.striker||'').trim()===dismissed?'Striker':'Non-striker'} position-এ সেট হয়েছে। পরের বল রেকর্ড করতে পারবেন।`);
+}
+async function recordWicket(){const dismissed=document.getElementById('dismissed-batter').value.trim()||document.getElementById('striker').value.trim();if(!dismissed){setMsg('Dismissed batter নির্বাচন/লিখুন।',false);return;}await recordDelivery({batter_runs:0,extra_type:null,extra_runs:0,total_runs:0,is_wicket:true,wicket_type:document.getElementById('wicket-type').value,dismissed_batter:dismissed});}
 async function recordSixBoundaryOut(){const striker=document.getElementById('striker').value.trim();const dismissed=document.getElementById('dismissed-batter').value.trim()||striker;if(!dismissed){setMsg('Striker-এর নাম দিন, কারণ ৬-এর শটে সেই ব্যাটসম্যান Out হবে।',false);return;}await recordDelivery({batter_runs:0,extra_type:null,extra_runs:0,total_runs:0,is_wicket:true,wicket_type:'Boundary out (6)',dismissed_batter:dismissed});}
 async function recordDelivery(v){
  let m=selectedMatch();if(!m){setMsg('আগে Match নির্বাচন করুন।',false);return;}
@@ -264,12 +319,12 @@ async function loadScorecard(){
  let inns=[1,2],html='';
  for(let inn of inns){
   let arr=es.filter(e=>Number(e.innings)===inn),total=arr.reduce((a,e)=>a+(Number(e.total_runs)||0),0),wk=arr.filter(e=>e.is_wicket).length,legal=arr.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;
-  let matchInfo=matchesCache.find(m=>String(m.id)===String(id));html+=`<h3>${inn===1?'1st':'2nd'} Innings · ${total}/${wk} (${overText(legal)} overs)</h3>`;if(inn===1&&matchInfo?.toss_winner&&matchInfo?.toss_decision)html+=`<p class="muted">Toss: ${esc(matchInfo.toss_winner)} won and elected to ${matchInfo.toss_decision==='Bat'?'bat':'bowl'}.</p>`;
+  let matchInfo=matchesCache.find(m=>String(m.id)===String(id));html+=`<h3>${inn===1?'1st':'2nd'} Innings · ${total}/${wk} (${overText(legal)} overs) ${wk>=7?'<b style="color:#b91c1c">· ALL OUT</b>':''}</h3>`;if(inn===1&&matchInfo?.toss_winner&&matchInfo?.toss_decision)html+=`<p class="muted">Toss: ${esc(matchInfo.toss_winner)} won and elected to ${matchInfo.toss_decision==='Bat'?'bat':'bowl'}.</p>`;
   if(!arr.length){html+='<p class="muted">এই ইনিংসে এখনো কোনো বল রেকর্ড হয়নি।</p>';continue;}
   let currentStriker=arr[arr.length-1]?.striker||'';
-  let bat={};arr.forEach(e=>{let striker=e.striker||'Batter',nonStriker=e.non_striker||'';bat[striker]??={r:0,b:0,f:0,s:0};if(nonStriker)bat[nonStriker]??={r:0,b:0,f:0,s:0};bat[striker].r+=Number(e.batter_runs)||0;if((e.extra_type||'')!=='wide')bat[striker].b++;if(Number(e.batter_runs)===4)bat[striker].f++;if(Number(e.batter_runs)===6)bat[striker].s++;});
+  let bat={},dismissals={};arr.forEach(e=>{let striker=e.striker||'Batter',nonStriker=e.non_striker||'';bat[striker]??={r:0,b:0,f:0,s:0};if(nonStriker)bat[nonStriker]??={r:0,b:0,f:0,s:0};bat[striker].r+=Number(e.batter_runs)||0;if((e.extra_type||'')!=='wide')bat[striker].b++;if(Number(e.batter_runs)===4)bat[striker].f++;if(Number(e.batter_runs)===6)bat[striker].s++;if(e.is_wicket&&e.dismissed_batter)dismissals[String(e.dismissed_batter).trim()]=displayWicketReason(e.wicket_type);});
   let bowl={};arr.forEach(e=>{let n=e.bowler||'Bowler';bowl[n]??={r:0,w:0,b:0};bowl[n].r+=Number(e.total_runs)||0;if(!['wide','no_ball'].includes(e.extra_type||''))bowl[n].b++;if(e.is_wicket&&e.wicket_type!=='Run out')bowl[n].w++;});
-  html+=`<h4>Batting</h4><div class="tablewrap"><table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>${Object.entries(bat).map(([n,v])=>`<tr><td>${esc(n)}${n===currentStriker?'<sup class="striker-star">*</sup>':''}</td><td>${v.r}</td><td>${v.b}</td><td>${v.f}</td><td>${v.s}</td><td>${v.b?(v.r*100/v.b).toFixed(1):'0.0'}</td></tr>`).join('')}</table></div><h4>Bowling</h4><div class="tablewrap"><table><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr>${Object.entries(bowl).map(([n,v])=>`<tr><td>${esc(n)}</td><td>${overText(v.b)}</td><td>${v.r}</td><td>${v.w}</td><td>${v.b?(v.r/(v.b/6)).toFixed(2):'0.00'}</td></tr>`).join('')}</table></div><p class="muted">* = Current Striker</p><p class="muted">Extras: ${arr.filter(e=>e.extra_type).reduce((a,e)=>a+(Number(e.extra_runs)||0),0)} · Wickets: ${arr.filter(e=>e.is_wicket).map(e=>esc(e.dismissed_batter||e.wicket_type||'Wicket')).join(', ')||'None'}</p><div class="innings-ballbyball"><h4>Ball by Ball — ${inn===1?'1st':'2nd'} Innings (8 Overs)</h4>${renderOverBlocks(arr)}<p class="ball-legend">W = Wicket · Wd = Wide · Nb = No Ball · B = Bye · Lb = Leg Bye. Wide/No Ball অতিরিক্ত delivery হিসেবে দেখাবে।</p></div>`;
+  html+=`<h4>Batting</h4><div class="tablewrap"><table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>${Object.entries(bat).map(([n,v])=>`<tr><td>${esc(n)}${n===currentStriker?'<sup class="striker-star">*</sup>':''}${dismissals[n]?` <b style="color:#b91c1c">OUT (${esc(dismissals[n])})</b>`:''}</td><td>${v.r}</td><td>${v.b}</td><td>${v.f}</td><td>${v.s}</td><td>${v.b?(v.r*100/v.b).toFixed(1):'0.0'}</td></tr>`).join('')}</table></div><h4>Bowling</h4><div class="tablewrap"><table><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr>${Object.entries(bowl).map(([n,v])=>`<tr><td>${esc(n)}</td><td>${overText(v.b)}</td><td>${v.r}</td><td>${v.w}</td><td>${v.b?(v.r/(v.b/6)).toFixed(2):'0.00'}</td></tr>`).join('')}</table></div><p class="muted">* = Current Striker</p><p class="muted">Extras: ${arr.filter(e=>e.extra_type).reduce((a,e)=>a+(Number(e.extra_runs)||0),0)} · Wickets: ${arr.filter(e=>e.is_wicket).map(e=>esc(e.dismissed_batter||e.wicket_type||'Wicket')).join(', ')||'None'}</p><div class="innings-ballbyball"><h4>Ball by Ball — ${inn===1?'1st':'2nd'} Innings (8 Overs)</h4>${renderOverBlocks(arr)}<p class="ball-legend">W = Wicket · Wd = Wide · Nb = No Ball · B = Bye · Lb = Leg Bye. Wide/No Ball অতিরিক্ত delivery হিসেবে দেখাবে।</p></div>`;
  }
  box.innerHTML=html;
 }
@@ -345,5 +400,5 @@ async function updateKnockoutProgression(){
  if(sf2.winner){const {error}=await db.from('matches').update({team_b:sf2.winner}).eq('id',final.id);if(error)console.error(error);}
 }
 async function initRealtime(){db.channel('sinamm-live').on('postgres_changes',{event:'*',schema:'public',table:'live_scores'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'ball_events'},()=>{loadAll();loadScorecard()}).subscribe();}
-loadAll();initRealtime();
+document.getElementById('innings').addEventListener('change',refreshNextBatterPanel);document.getElementById('batting-team').addEventListener('change',refreshNextBatterPanel);loadAll();initRealtime();
 </script></body></html>
