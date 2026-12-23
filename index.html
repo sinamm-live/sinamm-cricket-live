@@ -115,6 +115,9 @@ input[type=checkbox],.playing8-check{width:17px!important;height:17px!important;
 .ball-chip.pending{background:#26364a!important;color:#a9b8ca!important}
 footer{color:#9eb2ca!important}
 .status{color:#5eead4!important}
+.nrr-positive{color:#4ade80!important;font-weight:800;text-shadow:0 0 10px rgba(74,222,128,.16)}
+.nrr-negative{color:#fb7185!important;font-weight:800;text-shadow:0 0 10px rgba(251,113,133,.14)}
+.nrr-zero{color:#cbd5e1!important;font-weight:700}
 @media(max-width:600px){#team-a-squad label,#team-b-squad label{padding:9px}}
 </style>
 </head>
@@ -435,7 +438,7 @@ async function renderPoints(){
  let box=document.getElementById('points-list');if(!teamsCache.length){box.textContent='Teams load হয়নি।';return;}
  box.innerHTML='Points ও NRR হিসাব হচ্ছে…';
  const stats=await getStandings();
- box.innerHTML=`<div class="tablewrap"><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr>${stats.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td><b>${x.pts}</b></td><td>${x.nrr.toFixed(3)}</td></tr>`).join('')}</table></div><p class="muted">Points: Win = 2. NRR ball_events-এর batting_team, total_runs ও legal deliveries থেকে হিসাব হয়। ৭ উইকেটে All Out হলে NRR-এর জন্য ৮ ওভার (৪৮ বল) ধরা হয়।</p>`;
+ box.innerHTML=`<div class="tablewrap"><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr>${stats.map(x=>{const nrrClass=x.nrr>0?'nrr-positive':x.nrr<0?'nrr-negative':'nrr-zero';const nrrText=`${x.nrr>0?'+':''}${x.nrr.toFixed(3)}`;return `<tr><td>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td><b>${x.pts}</b></td><td><span class="${nrrClass}">${nrrText}</span></td></tr>`;}).join('')}</table></div><p class="muted">Points: Win = 2. NRR ball_events-এর batting_team, total_runs ও legal deliveries থেকে হিসাব হয়। ৭ উইকেটে All Out হলে NRR-এর জন্য ৮ ওভার (৪৮ বল) ধরা হয়।</p>`;
 }
 async function updateKnockoutFixtures(){
  const groups=matchesCache.filter(m=>m.stage==='Group');
