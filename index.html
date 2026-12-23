@@ -39,10 +39,10 @@ footer{text-align:center;color:#718096;padding:25px;font-size:12px}
 <section id="home"><div class="hero"><h1>SINAMM Night Cricket Tournament</h1><p>২৩–৩১ ডিসেম্বর ২০২৬ · প্রতিদিন সন্ধ্যা ৬:০০টা থেকে</p></div>
 <div class="cards"><div class="card"><div class="kicker">Teams</div><div class="big">06</div></div><div class="card"><div class="kicker">Group Matches</div><div class="big">15</div></div><div class="card"><div class="kicker">Overs</div><div class="big">08</div></div><div class="card"><div class="kicker">Points per Win</div><div class="big">2</div></div></div>
 <div class="section"><h2>Latest Match Updates</h2><div id="home-live" class="muted">স্কোর লোড হচ্ছে…</div></div></section>
-<section id="live" style="display:none"><div class="section"><h2>Live Score</h2><div id="live-list">স্কোর লোড হচ্ছে…</div></div><div class="section"><h2>Match Scorecard</h2><select id="scorecard-match" onchange="loadScorecard()"></select><div id="scorecard">ম্যাচ নির্বাচন করুন।</div></div></section>
+<section id="live" style="display:none"><div class="section" id="scorecard-panel"><h2>Match Details / Scorecard</h2><select id="scorecard-match" onchange="loadScorecard()"></select><div id="scorecard">ম্যাচ নির্বাচন করুন।</div></div><div class="section"><h2>Live Score</h2><div id="live-list">স্কোর লোড হচ্ছে…</div></div></section>
 <section id="fixtures" style="display:none"><div class="section"><h2>Fixtures</h2><div id="fixture-list">Fixture লোড হচ্ছে…</div></div></section>
 <section id="points" style="display:none"><div class="section"><h2>Points Table</h2><p class="muted">Completed group matches থেকে Points ও NRR হিসাব করা হয়।</p><div class="tablewrap" id="points-list">লোড হচ্ছে…</div></div></section>
-<section id="teams" style="display:none"><div class="section"><h2>Participating Teams</h2><div class="teamlist" id="team-list">Teams লোড হচ্ছে…</div><p class="muted">Squad list database-এ সংরক্ষিত আছে।</p></div></section>
+<section id="teams" style="display:none"><div class="section"><h2>Participating Teams</h2><div class="teamlist" id="team-list">Teams লোড হচ্ছে…</div><div id="team-roster" class="section" style="display:none;margin-top:14px"></div><p class="muted">দলের নামে ক্লিক করলে খেলোয়াড়দের তালিকা দেখা যাবে।</p></div></section>
 <section id="admin" style="display:none"><div class="section"><h2>Admin Login</h2><p class="muted">শুধুমাত্র অনুমোদিত Admin লগইন করতে পারবেন।</p>
 <div id="auth-box"><input id="email" type="email" placeholder="Admin email"><input id="password" type="password" placeholder="Password"><button class="action" onclick="login()">Login</button><p id="auth-msg" class="muted"></p></div>
 <div id="admin-box" style="display:none">
@@ -54,14 +54,19 @@ footer{text-align:center;color:#718096;padding:25px;font-size:12px}
 <label>Extra / Wicket runs (Bye, Leg Bye, Wide/No-ball additional runs)<input id="extra-runs" type="number" min="0" value="0"></label>
 <label>Wicket type (for wicket ball)<select id="wicket-type"><option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="Run out">Run out</option><option value="LBW">LBW</option><option value="Stumped">Stumped</option><option value="Hit wicket">Hit wicket</option><option value="Other">Other</option></select></label>
 <label>Dismissed batter (optional)<input id="dismissed-batter" placeholder="Dismissed player name"></label>
-<button class="action" onclick="saveMatchStatus()">Save Match Status</button><button class="action secondary" onclick="logout()">Logout</button><p id="save-msg" class="msg muted"></p>
+<button class="action" onclick="saveMatchStatus()">Save Match Status</button>
+<hr style="border:0;border-top:1px solid #e5eaf2;margin:22px 0">
+<h2>Manage Players</h2><p class="muted">দল নির্বাচন করে খেলোয়াড়ের নাম যোগ, Edit বা Delete করুন।</p>
+<div class="grid"><label>Select Team<select id="player-team" onchange="renderAdminPlayers()"></select></label><label>Player Name<input id="player-name" placeholder="Player name"></label></div>
+<button class="action" onclick="addPlayer()">Add Player</button><p id="player-msg" class="msg muted"></p><div id="admin-player-list">Player list লোড হচ্ছে…</div>
+<button class="action secondary" onclick="logout()">Logout</button><p id="save-msg" class="msg muted"></p>
 </div></div></section>
 </main><footer>SINAMM Night Cricket Tournament · Live data powered by Supabase</footer>
 <script>
 const SUPABASE_URL="https://cebyadjnitzffqsmgguz.supabase.co";
 const SUPABASE_KEY="sb_publishable_AT7PnhnvGHzd67G6ugAlig_0c8_qvLZ";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let matchesCache=[],teamsCache=[],scoresCache=[],eventsCache=[];
+let matchesCache=[],teamsCache=[],scoresCache=[],eventsCache=[],playersCache=[];
 function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let active=btn||document.querySelector(`nav button[onclick=\"show('${id}',this)\"]`);if(active)active.classList.add('active');if(id==='points')renderPoints();if(id==='live'&&matchesCache.length&&document.getElementById('scorecard-match').value)loadScorecard();}
 function openMatch(matchId){show('live',document.querySelectorAll('nav button')[1]);let sel=document.getElementById('scorecard-match');sel.value=String(matchId);loadScorecard();document.getElementById('scorecard').scrollIntoView({behavior:'smooth',block:'start'});}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -71,19 +76,29 @@ async function loadAll(){
  const [t,m,s]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*')]);
  if(t.error||m.error||s.error){console.error(t.error,m.error,s.error);document.getElementById('home-live').textContent='Database load error. Supabase table/policy পরীক্ষা করুন।';return;}
  teamsCache=t.data||[];matchesCache=m.data||[];scoresCache=s.data||[];
- document.getElementById('team-list').innerHTML=teamsCache.map(x=>`<div class="team">${esc(x.name)}</div>`).join('');
+ const {data:playerRows,error:playerErr}=await db.from('players').select('*').order('player_name');
+ playersCache=playerErr?[]:(playerRows||[]);
+ document.getElementById('team-list').innerHTML=teamsCache.map(x=>`<button type="button" class="team" onclick="showTeamRoster('${String(x.id).replace(/'/g,'')}')">${esc(x.name)}<br><small>Squad দেখুন →</small></button>`).join('');
+ const pt=document.getElementById('player-team');if(pt)pt.innerHTML=teamsCache.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+ renderAdminPlayers();
  const scoreMap=Object.fromEntries(scoresCache.map(x=>[x.match_id,x]));
- const rows=matchesCache.map(x=>{let z=scoreMap[x.id];return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span><br><span class="badge">View Match Details →</span></button></div>`}).join('');
- document.getElementById('fixture-list').innerHTML=rows;document.getElementById('live-list').innerHTML=rows;document.getElementById('home-live').innerHTML=rows;
+ const liveRows=matchesCache.map(x=>{let z=scoreMap[x.id];return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span><br><span class="badge">View Match Details →</span></button></div>`}).join('');
+ const fixtureRows=matchesCache.map(x=>`<div class="match"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br><span class="status">${esc(x.status||'Scheduled')}</span></div>`).join('');
+ document.getElementById('fixture-list').innerHTML=fixtureRows;document.getElementById('live-list').innerHTML=liveRows;document.getElementById('home-live').innerHTML=liveRows;
  const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(x.match_number)}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
  document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
  if(matchesCache.length)loadAdminMatch();
  renderPoints();
 }
+function showTeamRoster(teamId){let team=teamsCache.find(t=>String(t.id)===String(teamId));let list=playersCache.filter(p=>String(p.team_id)===String(teamId));let box=document.getElementById('team-roster');box.style.display='block';box.innerHTML=`<h2>${esc(team?.name||'Team')} – Squad</h2>${list.length?`<ol>${list.map(p=>`<li>${esc(p.player_name)}</li>`).join('')}</ol>`:'<p class="muted">এই দলের খেলোয়াড়ের নাম এখনো যোগ করা হয়নি।</p>'}`;box.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function renderAdminPlayers(){let box=document.getElementById('admin-player-list');if(!box)return;let teamId=document.getElementById('player-team')?.value;let list=playersCache.filter(p=>String(p.team_id)===String(teamId));box.innerHTML=list.length?list.map(p=>`<div class="match"><b>${esc(p.player_name)}</b><button class="action secondary" onclick="editPlayer(${Number(p.id)})">Edit</button><button class="action danger" onclick="deletePlayer(${Number(p.id)})">Delete</button></div>`).join(''):'<p class="muted">এই দলে কোনো Player নেই।</p>';}
+async function addPlayer(){let teamId=document.getElementById('player-team').value,name=document.getElementById('player-name').value.trim(),msg=document.getElementById('player-msg');if(!teamId||!name){msg.textContent='Team এবং Player Name দিন।';return;}let {error}=await db.from('players').insert({team_id:teamId,player_name:name});if(error){msg.textContent='Add failed: '+error.message;return;}document.getElementById('player-name').value='';msg.textContent='Player added successfully.';await loadAll();renderAdminPlayers();}
+async function editPlayer(id){let p=playersCache.find(x=>Number(x.id)===Number(id));if(!p)return;let name=prompt('নতুন Player Name লিখুন:',p.player_name);if(name===null)return;name=name.trim();if(!name){alert('Player name খালি রাখা যাবে না।');return;}let {error}=await db.from('players').update({player_name:name}).eq('id',id);if(error){alert('Update failed: '+error.message);return;}await loadAll();renderAdminPlayers();}
+async function deletePlayer(id){let p=playersCache.find(x=>Number(x.id)===Number(id));if(!p||!confirm(`আপনি কি ${p.player_name} মুছে ফেলতে চান?`))return;let {error}=await db.from('players').delete().eq('id',id);if(error){alert('Delete failed: '+error.message);return;}await loadAll();renderAdminPlayers();}
 function selectedMatch(){return matchesCache.find(x=>String(x.id)===String(document.getElementById('match-select').value))}
 function setMsg(s,ok=true){let el=document.getElementById('save-msg');el.textContent=s;el.className='msg '+(ok?'success':'error')}
 function loadAdminMatch(){let m=selectedMatch();if(!m)return;document.getElementById('match-status').value=m.status||'Scheduled';document.getElementById('batting-team').value=m.batting_team||m.team_a||'';}
-async function login(){let email=document.getElementById('email').value,password=document.getElementById('password').value;let {data,error}=await db.auth.signInWithPassword({email,password});document.getElementById('auth-msg').textContent=error?error.message:'Login successful';if(!error){document.getElementById('auth-box').style.display='none';document.getElementById('admin-box').style.display='block';document.getElementById('who').textContent='Logged in: '+data.user.email;}}
+async function login(){let email=document.getElementById('email').value,password=document.getElementById('password').value;let {data,error}=await db.auth.signInWithPassword({email,password});document.getElementById('auth-msg').textContent=error?error.message:'Login successful';if(!error){document.getElementById('auth-box').style.display='none';document.getElementById('admin-box').style.display='block';document.getElementById('who').textContent='Logged in: '+data.user.email;renderAdminPlayers();}}
 async function logout(){await db.auth.signOut();document.getElementById('auth-box').style.display='block';document.getElementById('admin-box').style.display='none';}
 async function saveMatchStatus(){let m=selectedMatch();if(!m)return;let status=document.getElementById('match-status').value,batting_team=document.getElementById('batting-team').value.trim();let {error}=await db.from('matches').update({status,batting_team}).eq('id',m.id);if(error){setMsg('Status save failed: '+error.message,false);return;}setMsg('Match status saved.');await loadAll();}
 async function fetchEvents(matchId){let {data,error}=await db.from('ball_events').select('*').eq('match_id',matchId).order('innings').order('over_number').order('ball_number');if(error){console.error(error);return [];}return data||[];}
