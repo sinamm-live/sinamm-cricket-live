@@ -75,6 +75,9 @@ label{color:#d4e4f8}
 footer{color:#b3c7e0}
 @media(max-width:600px){.card,.section{padding:14px}.match-open{padding:12px}}
 
+
+/* Match results and tournament awards */
+.result-line{margin-top:8px;color:#facc15;font-size:14px}.award-line{margin-top:7px;padding:8px 10px;border-left:3px solid #fbbf24;background:rgba(245,158,11,.10);border-radius:6px;color:#f8fafc;font-size:13px}.award-card{background:linear-gradient(135deg,rgba(8,30,62,.94),rgba(12,65,104,.88));border:1px solid rgba(96,165,250,.45);border-radius:12px;padding:16px;color:#fff;min-width:0}.award-card .kicker{color:#93c5fd}.award-name{font-size:20px;font-weight:800;margin:8px 0;color:#facc15}.match-open .muted{color:#cbd5e1}
 </style>
 </head>
 <body>
@@ -85,7 +88,7 @@ footer{color:#b3c7e0}
 <main>
 <section id="home"><div class="hero"><h1>SINAMM Night Cricket Tournament</h1><p>২৩–৩১ ডিসেম্বর ২০২৬ · প্রতিদিন সন্ধ্যা ৬:০০টা থেকে</p></div>
 <div class="cards"><div class="card"><div class="kicker">Teams</div><div class="big">06</div></div><div class="card"><div class="kicker">Group Matches</div><div class="big">15</div></div><div class="card"><div class="kicker">Overs</div><div class="big">08</div></div><div class="card"><div class="kicker">Points per Win</div><div class="big">2</div></div></div>
-<div class="section"><h2>Latest Match Updates</h2><div id="home-live" class="muted">স্কোর লোড হচ্ছে…</div></div></section>
+<div class="section"><h2>Latest Match Updates</h2><div id="home-live" class="muted">স্কোর লোড হচ্ছে…</div></div><div class="section"><h2>🏆 Tournament Performance</h2><div id="tournament-awards" class="grid">Performance লোড হচ্ছে…</div></div></section>
 <section id="live" style="display:none"><div class="section"><h2>Live Score</h2><div id="live-list">স্কোর লোড হচ্ছে…</div></div><div class="section"><h2>Match Scorecard</h2><select id="scorecard-match" onchange="loadScorecard()"></select><div id="scorecard">ম্যাচ নির্বাচন করুন।</div></div></section>
 <section id="fixtures" style="display:none"><div class="section"><h2>Fixtures</h2><div id="fixture-list">Fixture লোড হচ্ছে…</div></div></section>
 <section id="points" style="display:none"><div class="section"><h2>Points Table</h2><p class="muted">Completed group matches থেকে Points ও NRR হিসাব করা হয়।</p><div class="tablewrap" id="points-list">লোড হচ্ছে…</div></div></section>
@@ -110,16 +113,16 @@ footer{color:#b3c7e0}
 const SUPABASE_URL="https://cebyadjnitzffqsmgguz.supabase.co";
 const SUPABASE_KEY="sb_publishable_AT7PnhnvGHzd67G6ugAlig_0c8_qvLZ";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let matchesCache=[],teamsCache=[],playersCache=[],scoresCache=[],eventsCache=[];
+let matchesCache=[],teamsCache=[],playersCache=[],scoresCache=[],eventsCache=[],awardEventsCache=[];
 function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let active=btn||document.querySelector(`nav button[onclick=\"show('${id}',this)\"]`);if(active)active.classList.add('active');if(id==='points')renderPoints();if(id==='live'&&matchesCache.length&&document.getElementById('scorecard-match').value)loadScorecard();}
 function openMatch(matchId){show('live',document.querySelectorAll('nav button')[1]);let sel=document.getElementById('scorecard-match');sel.value=String(matchId);loadScorecard();document.getElementById('scorecard').scrollIntoView({behavior:'smooth',block:'start'});}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function overText(balls){return Math.floor(balls/6)+'.'+(balls%6)}
 function getOversCount(s){let a=String(s??'0').split('.');return (Number(a[0])||0)*6+(Number(a[1])||0)}
 async function loadAll(){
- const [t,m,s,pl]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*'),db.from('players').select('*')]);
+ const [t,m,s,pl,ev]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*'),db.from('players').select('*'),db.from('ball_events').select('*').order('created_at',{ascending:true})]);
  if(t.error||m.error||s.error){console.error(t.error,m.error,s.error);document.getElementById('home-live').textContent='Database load error. Supabase table/policy পরীক্ষা করুন।';return;}
- teamsCache=t.data||[];matchesCache=m.data||[];scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);
+ teamsCache=t.data||[];matchesCache=m.data||[];scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?[]:(ev.data||[]);
  if(document.getElementById('admin-box')?.style.display!=='none')renderPlayerEditor();
  if(pl.error)console.warn('Players load:',pl.error.message);
  document.getElementById('team-list').innerHTML=teamsCache.map(team=>{
@@ -128,12 +131,37 @@ async function loadAll(){
   return `<div class="team">${esc(team.name)}<small>${names.length?`Squad (${names.length})`:'Squad player পাওয়া যায়নি'}</small>${names.length?`<ol class="squad-list">${names.map(n=>`<li>${esc(n)}</li>`).join('')}</ol>`:''}</div>`;
  }).join('');
  const scoreMap=Object.fromEntries(scoresCache.map(x=>[x.match_id,x]));
- const rows=matchesCache.map(x=>{let z=scoreMap[x.id];let toss=x.toss_winner&&x.toss_decision?`<span class="muted">Toss: ${esc(x.toss_winner)} elected to ${x.toss_decision==='Bat'?'bat':'bowl'}</span><br>`:'';return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${toss}${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span><br><span class="badge">View Match Details →</span></button></div>`}).join('');
- document.getElementById('fixture-list').innerHTML=rows;document.getElementById('live-list').innerHTML=rows;document.getElementById('home-live').innerHTML=rows;
+ const fixtureRows=matchesCache.map(x=>{let result=x.status==='Completed'&&x.winner?`<div class="result-line">🏁 Result: <b>${esc(x.winner)} won</b></div>${renderMatchAward(x.id)}`:`<div class="muted">${esc(x.status||'Scheduled')}</div>`;return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${result}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
+ const liveRows=matchesCache.map(x=>{let z=scoreMap[x.id];return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(x.match_number)}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span><br><span class="badge">View Match Details →</span></button></div>`}).join('');
+ document.getElementById('fixture-list').innerHTML=fixtureRows;document.getElementById('live-list').innerHTML=liveRows;document.getElementById('home-live').innerHTML=liveRows;renderTournamentAwards();
  const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(x.match_number)}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
  document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
  if(matchesCache.length)loadAdminMatch();
  renderPoints();
+}
+function getMatchPerformance(matchId){
+ const ev=awardEventsCache.filter(e=>String(e.match_id)===String(matchId));
+ const perf={};
+ for(const e of ev){
+  const batter=(e.striker||'').trim();if(batter){perf[batter]??={runs:0,wickets:0};perf[batter].runs+=Number(e.batter_runs)||0;}
+  const bowler=(e.bowler||'').trim();if(bowler){perf[bowler]??={runs:0,wickets:0};if(e.is_wicket&&!['Run out','Retired hurt','Obstructing the field'].includes(e.wicket_type))perf[bowler].wickets++;}
+ }
+ return Object.entries(perf).map(([name,v])=>({name,...v,points:v.runs+v.wickets*20})).sort((a,b)=>b.points-a.points||b.runs-a.runs||b.wickets-a.wickets);
+}
+function renderMatchAward(matchId){
+ const m=matchesCache.find(x=>String(x.id)===String(matchId));if(!m||m.status!=='Completed')return '';
+ const best=getMatchPerformance(matchId)[0];
+ return best?`<div class="award-line">🏅 Man of the Match: <b>${esc(best.name)}</b> <span class="muted">(${best.runs} runs, ${best.wickets} wickets)</span></div>`:'<div class="award-line muted">Man of the Match: ball-by-ball performance পাওয়া যায়নি</div>';
+}
+function renderTournamentAwards(){
+ const box=document.getElementById('tournament-awards');if(!box)return;
+ const bat={},bowl={};
+ for(const e of awardEventsCache){
+  const b=(e.striker||'').trim();if(b){bat[b]??=0;bat[b]+=Number(e.batter_runs)||0;}
+  const w=(e.bowler||'').trim();if(w&&e.is_wicket&&!['Run out','Retired hurt','Obstructing the field'].includes(e.wicket_type)){bowl[w]??=0;bowl[w]++;}
+ }
+ const topRuns=Object.entries(bat).sort((a,b)=>b[1]-a[1])[0],topWickets=Object.entries(bowl).sort((a,b)=>b[1]-a[1])[0];
+ box.innerHTML=`<div class="award-card"><div class="kicker">🏏 Most Runs</div><div class="award-name">${topRuns?esc(topRuns[0]):'—'}</div><b>${topRuns?topRuns[1]+' runs':'No data yet'}</b></div><div class="award-card"><div class="kicker">🎯 Most Wickets</div><div class="award-name">${topWickets?esc(topWickets[0]):'—'}</div><b>${topWickets?topWickets[1]+' wickets':'No data yet'}</b></div>`;
 }
 function selectedMatch(){return matchesCache.find(x=>String(x.id)===String(document.getElementById('match-select').value))}
 function setMsg(s,ok=true){let el=document.getElementById('save-msg');el.textContent=s;el.className='msg '+(ok?'success':'error')}
