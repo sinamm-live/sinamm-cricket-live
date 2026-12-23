@@ -41,6 +41,40 @@ main{position:relative}
 footer{color:#e5edf8;background:rgba(3,16,39,.82)}
 .team{background:rgba(248,250,252,.92)}
 
+
+/* Dark stadium glass theme: replace bright white content panels */
+:root{color-scheme:dark}
+body{color:#e8f1ff;background-color:#06152b}
+main{position:relative;z-index:0}
+.card,.section{background:linear-gradient(145deg,rgba(8,27,53,.94),rgba(10,42,70,.88));color:#edf5ff;border:1px solid rgba(93,177,255,.28);box-shadow:0 10px 28px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.06);backdrop-filter:blur(8px)}
+.section h2,.section h3,.section h4,.card h2{color:#fff}
+.kicker,.muted,.team small,.ball-legend{color:#a9bfdc}
+.big,.score{color:#ffd34e}
+.match{border-bottom:1px solid rgba(148,183,222,.16)}
+.match-open{background:rgba(13,43,75,.82);color:#eef6ff;border:1px solid rgba(91,169,239,.22);box-shadow:0 5px 16px rgba(0,0,0,.18);transition:.2s ease}
+.match-open:hover{background:rgba(20,65,105,.96);border-color:#39bdf8;transform:translateY(-2px)}
+.match-open:focus{outline:2px solid #38bdf8}
+.status{color:#4adea4}
+.team{background:rgba(14,48,78,.8);border:1px solid rgba(91,169,239,.25);color:#f3f8ff}
+.squad-list{color:#c7d8ef}
+table{color:#e6f0ff}
+th{color:#c4d7f1;background:rgba(26,67,105,.85)}
+th,td{border-bottom:1px solid rgba(148,183,222,.2)}
+tr:hover td{background:rgba(45,110,165,.16)}
+input,select{background:#0c2745;color:#f2f7ff;border:1px solid #42688e}
+input::placeholder{color:#91a9c5}
+label{color:#d4e4f8}
+.action{background:linear-gradient(135deg,#087bd5,#0755a5);box-shadow:0 4px 12px rgba(0,111,210,.22)}
+.action.secondary{background:#344b68}.action.danger{background:#a91e37}
+.msg{background:rgba(15,48,78,.9);color:#e8f2ff;border:1px solid rgba(110,170,220,.25)}
+.badge{background:#123e62;color:#9ee4ff;border:1px solid #25618b}
+.over-card{background:rgba(9,34,60,.92);border:1px solid rgba(91,169,239,.28);color:#edf5ff}
+.ball-chip{background:#173c61;color:#e8f5ff}.ball-chip.wicket{background:#6d2033;color:#ffdbe2}.ball-chip.extra{background:#644815;color:#ffedb0}.ball-chip.pending{background:#253b52;color:#9fb2c8}
+.ballbuttons button{background:#17456e;color:#f1f7ff}.ballbuttons button.wicket{background:#70243a;color:#ffe3e8}.ballbuttons button.extra{background:#674d18;color:#fff0bd}
+.scoreboard{background:linear-gradient(135deg,rgba(3,18,39,.97),rgba(10,55,89,.94));border:1px solid rgba(68,174,255,.3)}
+footer{color:#b3c7e0}
+@media(max-width:600px){.card,.section{padding:14px}.match-open{padding:12px}}
+
 </style>
 </head>
 <body>
