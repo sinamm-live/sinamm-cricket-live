@@ -179,6 +179,8 @@ function getDisplayMatchNumber(match){
 }
 function getOversCount(s){let a=String(s??'0').split('.');return (Number(a[0])||0)*6+(Number(a[1])||0)}
 async function loadAll(){
+ // Keep the admin scoring context while refreshing scores from Supabase.
+ const scoringContext={match:document.getElementById('match-select')?.value,innings:document.getElementById('innings')?.value,batting:document.getElementById('batting-team')?.value,striker:document.getElementById('striker')?.value,nonStriker:document.getElementById('non-striker')?.value,bowler:document.getElementById('bowler')?.value};
  const [t,m,s,pl,ev,ps]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*'),db.from('players').select('*'),db.from('ball_events').select('*').order('created_at',{ascending:true}),db.from('match_playing_squads').select('*')]);
  if(t.error||m.error||s.error){console.error(t.error,m.error,s.error);document.getElementById('home-live').textContent='Database load error. Supabase table/policy পরীক্ষা করুন।';return;}
  teamsCache=t.data||[];matchesCache=m.data||[];matchesCache.sort((a,b)=>getDisplayMatchNumber(a)-getDisplayMatchNumber(b));scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?[]:(ev.data||[]);playingSquadsCache=ps.error?[]:(ps.data||[]);
@@ -195,7 +197,17 @@ async function loadAll(){
  document.getElementById('fixture-list').innerHTML=fixtureRows;document.getElementById('live-list').innerHTML=liveRows;document.getElementById('home-live').innerHTML=liveRows;renderTournamentAwards();
  const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(getDisplayMatchNumber(x))}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
  document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
- if(matchesCache.length)loadAdminMatch();refreshNextBatterPanel();
+ const matchSelect=document.getElementById('match-select');
+ if(scoringContext.match&&matchesCache.some(x=>String(x.id)===String(scoringContext.match)))matchSelect.value=scoringContext.match;
+ if(matchesCache.length){
+  loadAdminMatch();
+  const inningsSelect=document.getElementById('innings');if(scoringContext.innings)inningsSelect.value=scoringContext.innings;
+  const battingSelect=document.getElementById('batting-team');
+  if(scoringContext.batting&&[...battingSelect.options].some(o=>o.value===scoringContext.batting)){battingSelect.value=scoringContext.batting;refreshRoleOptions();}
+  // Restore role selections only when those players remain eligible in the current Playing 8.
+  [['striker',scoringContext.striker],['non-striker',scoringContext.nonStriker],['bowler',scoringContext.bowler]].forEach(([id,value])=>{const el=document.getElementById(id);if(value&&[...el.options].some(o=>o.value===value))el.value=value;});
+ }
+ refreshNextBatterPanel();
  renderPoints();
 }
 function getMatchPerformance(matchId){
