@@ -273,7 +273,7 @@ function showSelectedPlayer(){
 async function savePlayerName(){
  const id=document.getElementById('player-select').value;const name=document.getElementById('player-name-edit').value.trim();const msg=document.getElementById('player-msg');
  if(!id){msg.textContent='এই দলের Player পাওয়া যায়নি।';return;}if(!name){msg.textContent='Player Name লিখুন।';return;}
- const {data,error}=await db.from('players').update({name}).eq('id',id).select();
+ const {data,error}=await db.from('players').update({player_name:name}).eq('id',id).select();
  if(error){msg.textContent='Update failed: '+error.message;return;}
  if(!data||!data.length){msg.textContent='নাম পরিবর্তন হয়নি। Admin permission/RLS policy পরীক্ষা করতে হবে।';return;}
  msg.textContent='Player Name সফলভাবে পরিবর্তন হয়েছে।';await loadAll();renderPlayerEditor();
