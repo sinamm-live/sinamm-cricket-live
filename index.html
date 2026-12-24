@@ -138,7 +138,7 @@ footer{color:#9eb2ca!important}
 <div id="auth-box"><input id="email" type="email" placeholder="Admin email"><input id="password" type="password" placeholder="Password"><button class="action" onclick="login()">Login</button><p id="auth-msg" class="muted"></p></div>
 <div id="admin-box" style="display:none">
 <p id="who"></p>
-<div class="section" style="border:1px solid #dbe4f0;margin:12px 0"><h2>Player Management</h2><p class="muted">Admin এখান থেকে দলের Player Name পরিবর্তন করতে পারবেন।</p><div class="grid"><label>Select Team<select id="player-team" onchange="loadPlayerEditor()"></select></label><label>Select Player<select id="player-select" onchange="showSelectedPlayer()"></select></label><label>Player Name<input id="player-name-edit" placeholder="Player name"></label></div><button class="action" onclick="savePlayerName()">Save Player Name</button><p id="player-msg" class="muted"></p></div>
+<div class="section" style="border:1px solid #dbe4f0;margin:12px 0"><h2>Player Management</h2><p class="muted">Admin এখান থেকে দলের Player Name পরিবর্তন করতে পারবেন।</p><div class="grid"><label>Select Team<select id="player-team" onchange="loadPlayerEditor()"></select></label><label>Select Player<select id="player-select" onchange="showSelectedPlayer()"></select></label><label>Player Name<input id="player-name-edit" placeholder="Player name"></label></div><button class="action" onclick="savePlayerName()">Save Player Name</button> <button class="action secondary" onclick="addVendorGladiatorsNonePlayers()">Add 10 Players (All None) – Vendor Gladiators</button><p id="player-msg" class="muted"></p></div>
 <h2>Live Match Control</h2>
 <label>Select Match<select id="match-select" onchange="loadAdminMatch()"></select></label>
 <div class="section" style="background:#f8fafc;border:1px solid #cbd5e1;margin:12px 0;padding:14px;border-radius:10px">
@@ -289,6 +289,33 @@ async function savePlayerName(){
  if(error){msg.textContent='Update failed: '+error.message;return;}
  if(!data||!data.length){msg.textContent='নাম পরিবর্তন হয়নি। Admin permission/RLS policy পরীক্ষা করতে হবে।';return;}
  msg.textContent='Player Name সফলভাবে পরিবর্তন হয়েছে।';await loadAll();renderPlayerEditor();
+}
+
+async function addVendorGladiatorsNonePlayers(){
+ const msg=document.getElementById('player-msg');
+ const team=teamsCache.find(t=>String(t.name||'').trim().toLowerCase()==='vendor gladiators');
+ if(!team){msg.textContent='Vendor Gladiators team database-এ পাওয়া যায়নি।';return;}
+ const existing=playersCache.filter(p=>
+   (p.team_id!=null&&String(p.team_id)===String(team.id)) ||
+   p.team_name==='Vendor Gladiators' || p.team==='Vendor Gladiators' || p.teamName==='Vendor Gladiators'
+ );
+ if(existing.length){
+   msg.textContent=`Vendor Gladiators-এর জন্য ইতিমধ্যে ${existing.length} জন Player আছে। Duplicate এড়াতে নতুন ১০ জন যোগ করা হয়নি।`;
+   document.getElementById('player-team').value=String(team.id);
+   loadPlayerEditor();
+   return;
+ }
+ const rows=Array.from({length:10},()=>({team_id:team.id,player_name:'None'}));
+ msg.textContent='১০ জন Player যোগ হচ্ছে...';
+ const {data,error}=await db.from('players').insert(rows).select();
+ if(error){
+   msg.textContent='Insert failed: '+error.message+' — players table-এর INSERT permission/RLS policy পরীক্ষা করুন।';
+   return;
+ }
+ msg.textContent=`সফলভাবে ${data?.length||10} জন Player যোগ হয়েছে। সবার নাম None।`;
+ await loadAll();
+ document.getElementById('player-team').value=String(team.id);
+ loadPlayerEditor();
 }
 
 function getPlayingSquad(matchId,teamName){const row=playingSquadsCache.find(x=>String(x.match_id)===String(matchId)&&String(x.team_name)===String(teamName));return row?(row.player_names||[]):[];}
