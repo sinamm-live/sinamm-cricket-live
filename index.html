@@ -207,6 +207,7 @@ async function loadAll(){
  if(matchesCache.length){
   loadAdminMatch();
   const inningsSelect=document.getElementById('innings');if(scoringContext.innings)inningsSelect.value=scoringContext.innings;
+  refreshRoleOptions();
   const battingSelect=document.getElementById('batting-team');
   if(scoringContext.batting&&[...battingSelect.options].some(o=>o.value===scoringContext.batting)){battingSelect.value=scoringContext.batting;refreshRoleOptions();}
   // Restore role selections only when those players remain eligible in the current Playing 8.
@@ -306,11 +307,21 @@ function refreshRoleOptions(){
  const m=selectedMatch();if(!m)return;
  const bat=document.getElementById('batting-team').value||m.batting_team||m.team_a;
  const bowling=bat===m.team_a?m.team_b:m.team_a;
- const batPool=getPlayingSquad(m.id,bat),bowlPool=getPlayingSquad(m.id,bowling);
+ const inn=Number(document.getElementById('innings').value||1);
+ const events=awardEventsCache.filter(e=>String(e.match_id)===String(m.id)&&Number(e.innings)===inn);
+ // A dismissed batter must disappear from both crease selectors immediately.
+ const dismissed=new Set(dismissedInningsEvents(events));
+ const batPool=getPlayingSquad(m.id,bat).filter(n=>!dismissed.has(String(n).trim()));
+ // In this 8-over format, a bowler who has delivered 12 legal balls (2 overs) is ineligible.
+ const completedBowlers=new Set();
+ const bowlCounts={};
+ events.forEach(e=>{const n=String(e.bowler||'').trim();if(!n)return;const extra=String(e.extra_type||'').toLowerCase();if(extra!=='wide'&&extra!=='no_ball')bowlCounts[n]=(bowlCounts[n]||0)+1;});
+ Object.entries(bowlCounts).forEach(([n,count])=>{if(count>=12)completedBowlers.add(n);});
+ const bowlPool=getPlayingSquad(m.id,bowling).filter(n=>!completedBowlers.has(String(n).trim()));
  [['striker',batPool],['non-striker',batPool],['bowler',bowlPool]].forEach(([id,pool])=>{
-  const el=document.getElementById(id);if(!el)return;const old=el.value;
+  const el=document.getElementById(id);if(!el)return;const previous=el.value;
   el.innerHTML='<option value="">Select player</option>'+pool.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  if(pool.includes(old))el.value=old;
+  if(pool.includes(previous))el.value=previous;
  });
 }
 function loadAdminMatch(){let m=selectedMatch();if(!m)return;document.getElementById('match-status').value=m.status||'Scheduled';let tw=document.getElementById('toss-winner');tw.innerHTML='<option value="">Toss হয়নি / Select team</option>'+[m.team_a,m.team_b].filter(Boolean).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');tw.value=m.toss_winner||'';document.getElementById('toss-decision').value=m.toss_decision||'';document.getElementById('batting-team').innerHTML=[m.team_a,m.team_b].filter(Boolean).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');document.getElementById('batting-team').value=m.batting_team||m.team_a||'';syncTossBattingTeam(false);let w=document.getElementById('match-winner');w.innerHTML='<option value="">Select winner (required when Completed)</option>'+[m.team_a,m.team_b].filter(Boolean).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');w.value=m.winner||'';renderPlayingSquadSelectors();refreshRoleOptions();}
@@ -502,5 +513,5 @@ async function updateKnockoutProgression(){
  if(sf2.winner){const {error}=await db.from('matches').update({team_b:sf2.winner}).eq('id',final.id);if(error)console.error(error);}
 }
 async function initRealtime(){db.channel('sinamm-live').on('postgres_changes',{event:'*',schema:'public',table:'live_scores'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'ball_events'},()=>{loadAll();loadScorecard()}).subscribe();}
-document.getElementById('innings').addEventListener('change',refreshNextBatterPanel);document.getElementById('batting-team').addEventListener('change',()=>{refreshRoleOptions();refreshNextBatterPanel();});loadAll();initRealtime();
+document.getElementById('innings').addEventListener('change',()=>{refreshRoleOptions();refreshNextBatterPanel();});document.getElementById('batting-team').addEventListener('change',()=>{refreshRoleOptions();refreshNextBatterPanel();});loadAll();initRealtime();
 </script></body></html>
