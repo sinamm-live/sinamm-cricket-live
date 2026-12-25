@@ -191,11 +191,28 @@ function getGroupMatchSerialMap(){
  });
  return new Map(groupMatches.map((m,i)=>[String(m.id),i+1]));
 }
+function getKnockoutMatchSerialMap(){
+ const knockoutMatches=(matchesCache||[]).filter(isKnockoutMatch);
+ knockoutMatches.sort((a,b)=>{
+  const na=Number(a.match_number)||0, nb=Number(b.match_number)||0;
+  if(na!==nb)return na-nb;
+  const da=String(a.match_date||''), db=String(b.match_date||'');
+  return da.localeCompare(db)||String(a.id).localeCompare(String(b.id));
+ });
+ const firstKnockoutNumber=(matchesCache||[]).filter(m=>!isKnockoutMatch(m)).length+1;
+ return new Map(knockoutMatches.map((m,i)=>[String(m.id),firstKnockoutNumber+i]));
+}
 function getDisplayMatchNumber(match){
  if(!match)return '';
- if(isKnockoutMatch(match))return Number(match.match_number)||'';
+ if(isKnockoutMatch(match))return getKnockoutMatchSerialMap().get(String(match.id)) ?? (Number(match.match_number)||'');
  const serials=getGroupMatchSerialMap();
  return serials.get(String(match.id)) ?? (Number(match.match_number)||'');
+}
+function getDisplayMatchDate(match){
+ if(!match)return '';
+ const serial=Number(getDisplayMatchNumber(match));
+ const revisedDates={5:'24 Dec 2026',7:'25 Dec 2026',9:'26 Dec 2026'};
+ return revisedDates[serial]||match.match_date||'';
 }
 function getOversCount(s){let a=String(s??'0').split('.');return (Number(a[0])||0)*6+(Number(a[1])||0)}
 async function loadAll(){
@@ -217,10 +234,10 @@ async function loadAll(){
   return `<div class="team">${esc(team.name)}<small>${names.length?`Squad (${names.length})`:'Squad player পাওয়া যায়নি'}</small>${names.length?`<ol class="squad-list">${names.map(n=>`<li>${esc(n)}</li>`).join('')}</ol>`:''}</div>`;
  }).join('');
  const scoreMap=Object.fromEntries(scoresCache.map(x=>[x.match_id,x]));
- const fixtureRows=matchesCache.map(x=>{let result=x.status==='Completed'&&x.winner?`<div class="result-line">🏁 Result: <b>${getMatchResultText(x)}</b></div>${renderMatchAward(x.id)}`:`<div class="muted">${esc(x.status||'Scheduled')}</div>`;return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(getDisplayMatchNumber(x))}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${result}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
- const liveRows=matchesCache.filter(x=>x.status==='Live').map(x=>{let z=scoreMap[x.id];let matchEvents=awardEventsCache.filter(e=>String(e.match_id)===String(x.id));let firstEvents=matchEvents.filter(e=>Number(e.innings)===1);let firstRuns=firstEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstLegal=firstEvents.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;let firstWickets=firstEvents.filter(e=>e.is_wicket).length;let secondEvents=matchEvents.filter(e=>Number(e.innings)===2);let secondRuns=secondEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstInningsComplete=x.status==='Innings Break'||firstLegal>=48||firstWickets>=7||secondEvents.length>0;let need=firstRuns+1-secondRuns;let chase=firstInningsComplete&&secondEvents.length&&x.status!=='Completed'&&need>0?`<br><strong style="display:inline-block;margin-top:7px;padding:7px 11px;border-radius:8px;background:#dcfce7;color:#166534">🏆 ${need} runs needed to win</strong>`:'';let completedResult=x.status==='Completed'&&x.winner?`<br><strong style="display:inline-block;margin-top:7px;padding:7px 11px;border-radius:8px;background:#dcfce7;color:#166534">🏆 ${getMatchResultText(x)}</strong>`:'';return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(x.match_date)} · Match ${esc(getDisplayMatchNumber(x))}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span>${chase}${completedResult}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
+ const fixtureRows=matchesCache.map(x=>{let result=x.status==='Completed'&&x.winner?`<div class="result-line">🏁 Result: <b>${getMatchResultText(x)}</b></div>${renderMatchAward(x.id)}`:`<div class="muted">${esc(x.status||'Scheduled')}</div>`;return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(getDisplayMatchDate(x))} · Match ${esc(getDisplayMatchNumber(x))}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${result}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
+ const liveRows=matchesCache.filter(x=>x.status==='Live').map(x=>{let z=scoreMap[x.id];let matchEvents=awardEventsCache.filter(e=>String(e.match_id)===String(x.id));let firstEvents=matchEvents.filter(e=>Number(e.innings)===1);let firstRuns=firstEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstLegal=firstEvents.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;let firstWickets=firstEvents.filter(e=>e.is_wicket).length;let secondEvents=matchEvents.filter(e=>Number(e.innings)===2);let secondRuns=secondEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstInningsComplete=x.status==='Innings Break'||firstLegal>=48||firstWickets>=7||secondEvents.length>0;let need=firstRuns+1-secondRuns;let chase=firstInningsComplete&&secondEvents.length&&x.status!=='Completed'&&need>0?`<br><strong style="display:inline-block;margin-top:7px;padding:7px 11px;border-radius:8px;background:#dcfce7;color:#166534">🏆 ${need} runs needed to win</strong>`:'';let completedResult=x.status==='Completed'&&x.winner?`<br><strong style="display:inline-block;margin-top:7px;padding:7px 11px;border-radius:8px;background:#dcfce7;color:#166534">🏆 ${getMatchResultText(x)}</strong>`:'';return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(getDisplayMatchDate(x))} · Match ${esc(getDisplayMatchNumber(x))}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span>${chase}${completedResult}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
  document.getElementById('fixture-list').innerHTML=fixtureRows;document.getElementById('live-list').innerHTML=liveRows;document.getElementById('home-live').innerHTML=liveRows;renderTournamentAwards();
- const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(getDisplayMatchNumber(x))}. ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
+ const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(getDisplayMatchNumber(x))}. ${esc(getDisplayMatchDate(x))} · ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
  document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
  const scorecardSelect=document.getElementById('scorecard-match');
  const preferredScorecard=selectedScorecardId&&matchesCache.some(x=>String(x.id)===String(selectedScorecardId))?selectedScorecardId:(scoringContext.match&&matchesCache.some(x=>String(x.id)===String(scoringContext.match))?scoringContext.match:(matchesCache.find(x=>x.status==='Live')?.id||''));
