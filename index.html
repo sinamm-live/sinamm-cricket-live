@@ -139,13 +139,7 @@ footer{color:#9eb2ca!important}
 <div id="admin-box" style="display:none">
 <p id="who"></p>
 <div class="section" style="border:1px solid #dbe4f0;margin:12px 0"><h2>Player Management</h2><p class="muted">Admin এখান থেকে দলের Player Name পরিবর্তন করতে পারবেন।</p><div class="grid"><label>Select Team<select id="player-team" onchange="loadPlayerEditor()"></select></label><label>Select Player<select id="player-select" onchange="showSelectedPlayer()"></select></label><label>Player Name<input id="player-name-edit" placeholder="Player name"></label></div><button class="action" onclick="savePlayerName()">Save Player Name</button><p id="player-msg" class="muted"></p></div>
-<div class="section" style="border:1px solid #fecaca;background:#fff7f7;margin:12px 0">
-<h2 style="color:#b91c1c">Remove Team Permanently</h2>
-<p class="muted">একটি Team বাদ দিলে তার Squad, সব Group/Knockout Fixture, Match Score, Ball-by-Ball ও Points/NRR-এ ব্যবহৃত ডেটা মুছে যাবে। এই কাজ Undo করা যাবে না।</p>
-<label>Select Team to Remove<select id="delete-team-select"></select></label>
-<button class="action" style="background:#b91c1c" onclick="deleteTeamPermanently()">Delete Team & All Data</button>
-<p id="delete-team-msg" class="muted" role="status"></p>
-</div>
+
 <h2>Live Match Control</h2>
 <label>Select Match<select id="match-select" onchange="loadAdminMatch()"></select></label>
 <div class="section" style="background:#f8fafc;border:1px solid #cbd5e1;margin:12px 0;padding:14px;border-radius:10px">
