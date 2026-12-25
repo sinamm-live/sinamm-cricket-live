@@ -139,6 +139,13 @@ footer{color:#9eb2ca!important}
 <div id="admin-box" style="display:none">
 <p id="who"></p>
 <div class="section" style="border:1px solid #dbe4f0;margin:12px 0"><h2>Player Management</h2><p class="muted">Admin এখান থেকে দলের Player Name পরিবর্তন করতে পারবেন।</p><div class="grid"><label>Select Team<select id="player-team" onchange="loadPlayerEditor()"></select></label><label>Select Player<select id="player-select" onchange="showSelectedPlayer()"></select></label><label>Player Name<input id="player-name-edit" placeholder="Player name"></label></div><button class="action" onclick="savePlayerName()">Save Player Name</button><p id="player-msg" class="muted"></p></div>
+<div class="section" style="border:1px solid #fecaca;background:#fff7f7;margin:12px 0">
+<h2 style="color:#b91c1c">Remove Team Permanently</h2>
+<p class="muted">একটি Team বাদ দিলে তার Squad, সব Group/Knockout Fixture, Match Score, Ball-by-Ball ও Points/NRR-এ ব্যবহৃত ডেটা মুছে যাবে। এই কাজ Undo করা যাবে না।</p>
+<label>Select Team to Remove<select id="delete-team-select"></select></label>
+<button class="action" style="background:#b91c1c" onclick="deleteTeamPermanently()">Delete Team & All Data</button>
+<p id="delete-team-msg" class="muted" role="status"></p>
+</div>
 <h2>Live Match Control</h2>
 <label>Select Match<select id="match-select" onchange="loadAdminMatch()"></select></label>
 <div class="section" style="background:#f8fafc;border:1px solid #cbd5e1;margin:12px 0;padding:14px;border-radius:10px">
@@ -186,7 +193,7 @@ async function loadAll(){
  const [t,m,s,pl,ev,ps]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*'),db.from('players').select('*'),db.from('ball_events').select('*').order('created_at',{ascending:true}),db.from('match_playing_squads').select('*')]);
  if(t.error||m.error||s.error){console.error(t.error,m.error,s.error);document.getElementById('home-live').textContent='Database load error. Supabase table/policy পরীক্ষা করুন।';return;}
  teamsCache=t.data||[];matchesCache=m.data||[];matchesCache.sort((a,b)=>getDisplayMatchNumber(a)-getDisplayMatchNumber(b));scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?[]:(ev.data||[]);playingSquadsCache=ps.error?[]:(ps.data||[]);
- if(document.getElementById('admin-box')?.style.display!=='none')renderPlayerEditor();
+ if(document.getElementById('admin-box')?.style.display!=='none')renderPlayerEditor();renderDeleteTeamSelector();
  if(pl.error)console.warn('Players load:',pl.error.message);
  document.getElementById('team-list').innerHTML=teamsCache.map(team=>{
   const list=playersCache.filter(p=>(p.team_id!=null&&String(p.team_id)===String(team.id))||p.team_name===team.name||p.team===team.name||p.teamName===team.name);
@@ -266,7 +273,61 @@ function isSelectedMatchCompleted(){const m=selectedMatch();return !!m&&m.status
 function applyCompletedMatchLock(){const locked=isSelectedMatchCompleted();const ids=['match-status','toss-winner','toss-decision','innings','batting-team','striker','non-striker','bowler','match-winner','wicket-type','runout-dismissed-role','dismissed-batter','extra-runs','next-batter-select'];ids.forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=locked;});document.querySelectorAll('.playing8-check').forEach(el=>el.disabled=locked);document.querySelectorAll('#admin-box button[onclick="savePlayingSquads()"],#admin-box button[onclick="saveMatchStatus()"],#admin-box .ballbuttons button,#admin-box button[onclick="applyNextBatter()"]') .forEach(el=>el.disabled=locked);const msg=document.getElementById('playing8-msg');if(msg&&locked)msg.textContent='এই ম্যাচ Completed — আর কোনো পরিবর্তন করা যাবে না।';if(locked)setMsg('এই ম্যাচটি Completed। স্কোর, Playing 8, toss বা status আর edit করা যাবে না।',false);}
 
 function setMsg(s,ok=true){let el=document.getElementById('save-msg');el.textContent=s;el.className='msg '+(ok?'success':'error')}
+
+function renderDeleteTeamSelector(){
+ const sel=document.getElementById('delete-team-select');
+ if(!sel)return;
+ const current=sel.value;
+ sel.innerHTML='<option value="">Select team to permanently delete</option>'+teamsCache.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+ if(current&&teamsCache.some(t=>String(t.id)===String(current)))sel.value=current;
+}
+async function deleteTeamPermanently(){
+ const sel=document.getElementById('delete-team-select');
+ const msg=document.getElementById('delete-team-msg');
+ const team=teamsCache.find(t=>String(t.id)===String(sel?.value||''));
+ if(!team){msg.textContent='প্রথমে একটি Team নির্বাচন করুন।';return;}
+ const teamName=String(team.name||'');
+ const ok=window.confirm(`WARNING: "${teamName}" এবং এর সব Player, Group/Knockout Match, Score ও Ball-by-Ball data স্থায়ীভাবে মুছে যাবে। এই কাজ Undo করা যাবে না। আপনি কি নিশ্চিত?`);
+ if(!ok)return;
+ const button=document.querySelector('#admin-box button[onclick="deleteTeamPermanently()"]');
+ if(button)button.disabled=true;
+ msg.textContent='ডেটা মুছে ফেলা হচ্ছে…';
+ try{
+  // Identify every fixture involving this team, including knockout fixtures.
+  const matchResult=await db.from('matches').select('id,team_a,team_b,winner');
+  if(matchResult.error)throw new Error('Matches load failed: '+matchResult.error.message);
+  const related=(matchResult.data||[]).filter(m=>String(m.team_a)===teamName||String(m.team_b)===teamName||String(m.winner)===teamName);
+  const matchIds=related.map(m=>m.id);
+
+  // Remove match-dependent records first so no score/event data is left behind.
+  if(matchIds.length){
+   for(const table of ['ball_events','live_scores','match_playing_squads']){
+    const result=await db.from(table).delete().in('match_id',matchIds);
+    if(result.error)throw new Error(`${table} delete failed: ${result.error.message}`);
+   }
+   const matchDelete=await db.from('matches').delete().in('id',matchIds);
+   if(matchDelete.error)throw new Error('Fixture delete failed: '+matchDelete.error.message);
+  }
+
+  // Remove the team's registered squad, then the team itself.
+  const playerDelete=await db.from('players').delete().eq('team_id',team.id);
+  if(playerDelete.error)throw new Error('Player delete failed: '+playerDelete.error.message);
+  const teamDelete=await db.from('teams').delete().eq('id',team.id);
+  if(teamDelete.error)throw new Error('Team delete failed: '+teamDelete.error.message);
+
+  msg.textContent=`"${teamName}" এবং এর ${related.length}টি সংশ্লিষ্ট ম্যাচ ও সব সংশ্লিষ্ট স্কোর/বল ডেটা মুছে ফেলা হয়েছে।`;
+  await loadAll();
+  renderDeleteTeamSelector();
+  renderPlayerEditor();
+  if(document.getElementById('points').style.display!=='none')await renderPoints();
+ }catch(err){
+  msg.textContent='Delete সম্পূর্ণ হয়নি: '+(err.message||err)+'. Supabase-এর সংশ্লিষ্ট টেবিলে Admin DELETE permission/RLS policy প্রয়োজন। কোনো ধাপ আগে সফল হয়ে থাকলে সেটি ইতিমধ্যে মুছে যেতে পারে।';
+ }finally{
+  if(button)button.disabled=false;
+ }
+}
 function renderPlayerEditor(){
+ renderDeleteTeamSelector();
  const teamSel=document.getElementById('player-team');if(!teamSel)return;
  const current=teamSel.value;teamSel.innerHTML=teamsCache.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
  if(current&&teamsCache.some(t=>String(t.id)===current))teamSel.value=current;
