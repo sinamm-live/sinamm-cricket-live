@@ -77,7 +77,7 @@ footer{color:#b3c7e0}
 
 
 /* Match results and tournament awards */
-.leader-card{grid-column:span 1}.leader-list{list-style:none;padding:0;margin:12px 0 0;counter-reset:rank}.leader-list li{counter-increment:rank;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 10px;margin:7px 0;border-radius:8px;background:rgba(12,43,75,.78);border:1px solid rgba(96,165,250,.22)}.leader-list li:before{content:counter(rank);display:grid;place-items:center;flex:0 0 26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#facc15,#f59e0b);color:#14243a;font-weight:900}.leader-name{font-weight:800;color:#f8fbff}.leader-list li b{color:#facc15;white-space:nowrap}.leader-card .muted{color:#b9cce2}
+.leader-card{grid-column:span 1}.leader-list{list-style:none;padding:0;margin:12px 0 0;counter-reset:rank}.leader-list li{counter-increment:rank;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 10px;margin:7px 0;border-radius:8px;background:rgba(12,43,75,.78);border:1px solid rgba(96,165,250,.22)}.leader-list li:before{content:counter(rank);display:grid;place-items:center;flex:0 0 26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#facc15,#f59e0b);color:#14243a;font-weight:900}.leader-name{font-weight:800;color:#f8fbff}.leader-team{font-size:11px;font-weight:600;color:#9fb7d2;margin-left:6px;white-space:nowrap}.leader-list li b{color:#facc15;white-space:nowrap}.leader-card .muted{color:#b9cce2}
 .result-line{margin-top:8px;color:#facc15;font-size:14px}.award-line{margin-top:7px;padding:8px 10px;border-left:3px solid #fbbf24;background:rgba(245,158,11,.10);border-radius:6px;color:#f8fafc;font-size:13px}.award-card{background:linear-gradient(135deg,rgba(8,30,62,.94),rgba(12,65,104,.88));border:1px solid rgba(96,165,250,.45);border-radius:12px;padding:16px;color:#fff;min-width:0}.award-card .kicker{color:#93c5fd}.award-name{font-size:20px;font-weight:800;margin:8px 0;color:#facc15}.match-open .muted{color:#cbd5e1}
 </style>
 
@@ -311,15 +311,19 @@ async function saveManOfTheMatch(){
 function renderTournamentAwards(){
  const box=document.getElementById('tournament-awards');if(!box)return;
  const bat={},bowl={};
+ const playerTeam=(name)=>{const p=playersCache.find(p=>String(p.name||p.player_name||p.full_name||p.player||'').trim()===name);if(!p)return '';const t=teamsCache.find(t=>(p.team_id!=null&&String(t.id)===String(p.team_id))||p.team_name===t.name||p.team===t.name||p.teamName===t.name);return t?.name||p.team_name||p.team||p.teamName||'';};
  for(const e of awardEventsCache){
+  const match=matchesCache.find(m=>String(m.id)===String(e.match_id));
   const b=(e.striker||'').trim();
-  if(b){bat[b]??={runs:0,balls:0,fours:0,sixes:0};bat[b].runs+=Number(e.batter_runs)||0;if((e.extra_type||'').toLowerCase()!=='wide')bat[b].balls++;if(Number(e.batter_runs)===4)bat[b].fours++;if(Number(e.batter_runs)===6)bat[b].sixes++;}
+  if(b){bat[b]??={runs:0,balls:0,fours:0,sixes:0,team:''};bat[b].runs+=Number(e.batter_runs)||0;if((e.extra_type||'').toLowerCase()!=='wide')bat[b].balls++;if(Number(e.batter_runs)===4)bat[b].fours++;if(Number(e.batter_runs)===6)bat[b].sixes++;if(e.batting_team)bat[b].team=e.batting_team;}
   const w=(e.bowler||'').trim();
-  if(w){bowl[w]??={wickets:0,balls:0,runs:0};if(e.is_wicket&&!['run out','retired hurt','obstructing the field'].includes(String(e.wicket_type||'').toLowerCase()))bowl[w].wickets++;if(!['wide','no_ball'].includes(String(e.extra_type||'').toLowerCase()))bowl[w].balls++;bowl[w].runs+=Number(e.total_runs)||0;}
+  if(w){bowl[w]??={wickets:0,balls:0,runs:0,team:''};if(e.is_wicket&&!['run out','retired hurt','obstructing the field'].includes(String(e.wicket_type||'').toLowerCase()))bowl[w].wickets++;if(!['wide','no_ball'].includes(String(e.extra_type||'').toLowerCase()))bowl[w].balls++;bowl[w].runs+=Number(e.total_runs)||0;if(match&&e.batting_team)bowl[w].team=e.batting_team===match.team_a?match.team_b:match.team_a;}
  }
+ Object.entries(bat).forEach(([name,v])=>{if(!v.team)v.team=playerTeam(name);});
+ Object.entries(bowl).forEach(([name,v])=>{if(!v.team)v.team=playerTeam(name);});
  const batTop=Object.entries(bat).sort((a,b)=>b[1].runs-a[1].runs||b[1].fours-a[1].fours||b[1].sixes-a[1].sixes).slice(0,3);
  const bowlTop=Object.entries(bowl).sort((a,b)=>b[1].wickets-a[1].wickets||a[1].runs-b[1].runs).slice(0,3);
- const list=(rows,type)=>rows.length?`<ol class="leader-list">${rows.map(([name,v])=>`<li><span class="leader-name">${esc(name)}</span><b>${type==='bat'?v.runs+' runs':v.wickets+' wickets'}</b></li>`).join('')}</ol>`:'<p class="muted">এখনো কোনো Ball-by-Ball data নেই</p>';
+ const list=(rows,type)=>rows.length?`<ol class="leader-list">${rows.map(([name,v])=>`<li><span class="leader-name">${esc(name)}${v.team?`<small class="leader-team">(${esc(v.team)})</small>`:''}</span><b>${type==='bat'?v.runs+' runs':v.wickets+' wickets'}</b></li>`).join('')}</ol>`:'<p class="muted">এখনো কোনো Ball-by-Ball data নেই</p>';
  box.innerHTML=`<div class="award-card leader-card"><div class="kicker">🏏 TOP 3 BATSMEN · MOST RUNS</div>${list(batTop,'bat')}</div><div class="award-card leader-card"><div class="kicker">🎯 TOP 3 BOWLERS · MOST WICKETS</div>${list(bowlTop,'bowl')}</div>`;
 }
 function selectedMatch(){return matchesCache.find(x=>String(x.id)===String(document.getElementById('match-select').value))}
