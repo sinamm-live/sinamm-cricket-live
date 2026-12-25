@@ -148,7 +148,7 @@ footer{color:#9eb2ca!important}
 <button class="action" onclick="savePlayingSquads()">Save Playing 8</button><p id="playing8-msg" class="muted"></p>
 </div>
 <div class="grid"><label>Match Status<select id="match-status"><option>Scheduled</option><option>Live</option><option>Innings Break</option><option>Completed</option><option>Abandoned</option></select></label><label>Toss Winner<select id="toss-winner" onchange="syncTossBattingTeam()"><option value="">Toss হয়নি / Select team</option></select></label><label>Toss Winner Decision<select id="toss-decision" onchange="syncTossBattingTeam()"><option value="">Select decision</option><option value="Bat">Batting নেবে</option><option value="Bowl">Bowling নেবে</option></select></label><label>Innings<select id="innings"><option value="1">1st Innings</option><option value="2">2nd Innings</option></select></label><label>Batting Team<select id="batting-team" onchange="refreshRoleOptions()"></select></label><label>Striker<select id="striker"></select></label><label>Non-striker<select id="non-striker"></select></label><label>Bowler<select id="bowler"></select></label><label>Match Winner<select id="match-winner"><option value="">Select winner (required when Completed)</option></select></label></div>
-<div class="section" style="background:#f8fafc;border:1px solid #cbd5e1;margin:12px 0;padding:14px;border-radius:10px"><h3>🏅 Man of the Match</h3><p class="muted">Performance অনুযায়ী automatic নির্বাচন হবে। Admin চাইলে পরিবর্তন করে Save করতে পারবেন।</p><label>Man of the Match<select id="man-of-the-match"><option value="">Automatic selection</option></select></label><button class="action" onclick="saveManOfTheMatch()">Save Man of the Match</button><p id="mom-msg" class="muted"></p></div>
+<div class="section" style="background:#f8fafc;border:1px solid #cbd5e1;margin:12px 0;padding:14px;border-radius:10px"><h3>🏅 Man of the Match</h3><p class="muted">Points: প্রতি রান ১, প্রতি উইকেট ১০, প্রতি চার ১ bonus। বিজয়ী দলের সর্বোচ্চ পয়েন্ট পাওয়া খেলোয়াড় automatic নির্বাচিত হবে; Admin চাইলে বিজয়ী দলের মধ্য থেকে পরিবর্তন করতে পারবেন।</p><label>Man of the Match<select id="man-of-the-match"><option value="">Automatic selection</option></select></label><button class="action" onclick="saveManOfTheMatch()">Save Man of the Match</button><p id="mom-msg" class="muted"></p></div>
 <h3>Record Next Ball</h3><p class="muted">Normal ball-এর Runs নির্বাচন করুন। আপনাদের নিয়মে ৬-এর শটে ০ রান দিয়ে Striker Out হবে।</p>
 <div class="ballbuttons"><button onclick="recordBall(0)">0 Run</button><button onclick="recordBall(1)">1 Run</button><button onclick="recordBall(2)">2 Runs</button><button onclick="recordBall(3)">3 Runs</button><button onclick="recordBall(4)">4 Runs</button><button class="wicket" onclick="recordSixBoundaryOut()">6 (Boundary Out)</button><button class="extra" onclick="recordExtra('wide')">Wide +1</button><button class="extra" onclick="recordExtra('no_ball')">No Ball +1</button><button class="extra" onclick="recordNoBallOne()">No Ball: Batter +1, Extra +1 (Total 2)</button><button class="extra" onclick="recordNoBallFour()">No Ball: Batter +4, Extra +1 (Total 5)</button><button class="extra" onclick="recordExtra('bye')">Bye</button><button class="extra" onclick="recordExtra('leg_bye')">Leg Bye</button><button class="wicket" onclick="recordWicket()">Wicket</button><button class="secondary" onclick="undoBall()">Undo Last Ball</button></div>
 <label>Extra / Wicket runs (Bye, Leg Bye, Wide/No-ball additional runs)<input id="extra-runs" type="number" min="0" value="0"></label>
@@ -256,15 +256,18 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  const ev=awardEventsCache.filter(e=>String(e.match_id)===String(matchId));
  const match=matchesCache.find(m=>String(m.id)===String(matchId));
  const perf={};
+ const ensure=(name,team)=>{if(!name)return null;perf[name]??={runs:0,wickets:0,fours:0,sixes:0,team:team||''};if(team)perf[name].team=team;return perf[name];};
  for(const e of ev){
-  const batter=(e.striker||'').trim();if(batter){perf[batter]??={runs:0,wickets:0,team:e.batting_team||''};perf[batter].runs+=Number(e.batter_runs)||0;if(e.batting_team)perf[batter].team=e.batting_team;}
-  const bowler=(e.bowler||'').trim();if(bowler){perf[bowler]??={runs:0,wickets:0,team:e.bowling_team||''};if(e.bowling_team)perf[bowler].team=e.bowling_team;if(e.is_wicket&&!['Run out','Retired hurt','Obstructing the field'].includes(e.wicket_type))perf[bowler].wickets++;}
+  const batter=String(e.striker||'').trim();
+  if(batter){const v=ensure(batter,e.batting_team||'');v.runs+=Number(e.batter_runs)||0;if(Number(e.batter_runs)===4)v.fours++;if(Number(e.batter_runs)===6)v.sixes++;}
+  const bowler=String(e.bowler||'').trim();
+  if(bowler){const bowlingTeam=e.bowling_team||(match&&e.batting_team?(e.batting_team===match.team_a?match.team_b:match.team_a):'');const v=ensure(bowler,bowlingTeam);if(e.is_wicket&&!['run out','retired hurt','obstructing the field','boundary out (6)'].includes(String(e.wicket_type||'').trim().toLowerCase()))v.wickets++;}
  }
- let rows=Object.entries(perf).map(([name,v])=>({name,...v,points:v.runs+v.wickets*20}));
+ let rows=Object.entries(perf).map(([name,v])=>({...v,name,points:v.runs+v.wickets*10+v.fours}));
  if(winningTeamOnly&&match?.winner){
-  const winningTeam=teamsCache.find(t=>t.name===match.winner||t.team_name===match.winner||t.id===match.winner||t.team_id===match.winner);
+  const winningTeam=teamsCache.find(t=>t.name===match.winner||t.team_name===match.winner||String(t.id)===String(match.winner)||String(t.team_id)===String(match.winner));
   const winnerId=winningTeam?.id??winningTeam?.team_id??match.winner;
-  rows=rows.filter(r=>r.team===match.winner||r.team===winnerId||r.team===winningTeam?.name||r.team===winningTeam?.team_name);
+  rows=rows.filter(r=>r.team===match.winner||String(r.team)===String(winnerId)||r.team===winningTeam?.name||r.team===winningTeam?.team_name);
  }
  return rows.sort((a,b)=>b.points-a.points||b.runs-a.runs||b.wickets-a.wickets);
 }
@@ -280,9 +283,10 @@ function getMatchResultText(m){
 function getManOfTheMatch(matchId){
  const m=matchesCache.find(x=>String(x.id)===String(matchId));
  if(!m)return null;
- const automatic=getMatchPerformance(matchId,true)[0]||null;
+ const winningPerformance=getMatchPerformance(matchId,true);
+ const automatic=winningPerformance[0]||null;
  const chosen=String(m.man_of_the_match||'').trim();
- if(chosen){const stats=getMatchPerformance(matchId,false).find(p=>p.name===chosen);return {name:chosen,runs:stats?.runs??0,wickets:stats?.wickets??0,manual:true};}
+ if(chosen){const stats=winningPerformance.find(p=>p.name===chosen);if(stats)return {...stats,manual:true};}
  return automatic?{...automatic,manual:false}:null;
 }
 function renderMatchAward(matchId){
@@ -292,15 +296,15 @@ function renderMatchAward(matchId){
 }
 function loadManOfTheMatchEditor(m){
  const sel=document.getElementById('man-of-the-match');if(!sel||!m)return;
- const all=getMatchPerformance(m.id,false),automatic=getMatchPerformance(m.id,true)[0];
- const names=[...new Set([...all.map(x=>x.name),...(m.man_of_the_match?[m.man_of_the_match]:[])])];
- sel.innerHTML='<option value="">Automatic selection'+(automatic?' — '+esc(automatic.name):'')+'</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
- sel.value=m.man_of_the_match||'';
- document.getElementById('mom-msg').textContent=automatic?`Automatic choice: ${automatic.name} (${automatic.runs} runs, ${automatic.wickets} wickets)`:'এই ম্যাচের performance data পাওয়া যায়নি। Admin চাইলে খেলোয়াড়ের নাম performance list-এ আসার পর নির্বাচন করতে পারবেন।';
+ const winning=getMatchPerformance(m.id,true),automatic=winning[0];
+ sel.innerHTML='<option value="">Automatic selection'+(automatic?' — '+esc(automatic.name):'')+'</option>'+winning.map(p=>`<option value="${esc(p.name)}">${esc(p.name)} · ${p.points} points</option>`).join('');
+ sel.value=winning.some(p=>p.name===m.man_of_the_match)?m.man_of_the_match:'';
+ document.getElementById('mom-msg').textContent=automatic?`Automatic choice: ${automatic.name} (${automatic.points} points · ${automatic.runs} runs, ${automatic.wickets} wickets)`:'বিজয়ী দলের performance data পাওয়া যায়নি।';
 }
 async function saveManOfTheMatch(){
  const m=selectedMatch();if(!m)return;
  const name=document.getElementById('man-of-the-match').value||null;
+ if(name&&!getMatchPerformance(m.id,true).some(p=>p.name===name)){document.getElementById('mom-msg').textContent='শুধুমাত্র বিজয়ী দলের খেলোয়াড়কে Man of the Match করা যাবে।';return;}
  const {error}=await db.from('matches').update({man_of_the_match:name}).eq('id',m.id);
  if(error){document.getElementById('mom-msg').textContent='Save failed: '+error.message+' — আগে SQL migration চালাতে হবে।';return;}
  document.getElementById('mom-msg').textContent=name?'Man of the Match saved: '+name:'Automatic selection restored.';
