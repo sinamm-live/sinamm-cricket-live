@@ -252,6 +252,7 @@ async function loadAll(){
  renderPoints();
  if(scorecardSelect.value)loadScorecard();
 }
+function isRecordedWicket(e){return e?.is_wicket===true||e?.is_wicket===1||String(e?.is_wicket).trim().toLowerCase()==='true';}
 function getMatchPerformance(matchId, winningTeamOnly=false){
  const ev=awardEventsCache.filter(e=>String(e.match_id)===String(matchId));
  const match=matchesCache.find(m=>String(m.id)===String(matchId));
@@ -259,9 +260,9 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  const ensure=(name,team)=>{if(!name)return null;perf[name]??={runs:0,wickets:0,fours:0,sixes:0,team:team||''};if(team)perf[name].team=team;return perf[name];};
  for(const e of ev){
   const batter=String(e.striker||'').trim();
-  if(batter){const v=ensure(batter,e.batting_team||'');v.runs+=Number(e.batter_runs)||0;if(Number(e.batter_runs)===4)v.fours++;if(Number(e.batter_runs)===6)v.sixes++;}
+  if(batter){const v=ensure(batter,e.batting_team||'');v.runs+=Number(e.batter_runs)||0;}
   const bowler=String(e.bowler||'').trim();
-  if(bowler){const bowlingTeam=e.bowling_team||(match&&e.batting_team?(e.batting_team===match.team_a?match.team_b:match.team_a):'');const v=ensure(bowler,bowlingTeam);if(e.is_wicket&&!['run out','retired hurt','obstructing the field','boundary out (6)'].includes(String(e.wicket_type||'').trim().toLowerCase()))v.wickets++;}
+  if(bowler){const battingTeam=String(e.batting_team||'');const bowlingTeam=e.bowling_team||(match&&battingTeam?(battingTeam===match.team_a?match.team_b:match.team_a):'');const v=ensure(bowler,bowlingTeam);const kind=String(e.wicket_type||'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');const bowlerWicket=isRecordedWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind);if(bowlerWicket)v.wickets+=1;}
  }
  let rows=Object.entries(perf).map(([name,v])=>({...v,name,points:v.runs+v.wickets*10}));
  if(winningTeamOnly&&match?.winner){
