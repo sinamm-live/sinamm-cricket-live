@@ -177,13 +177,25 @@ function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.sty
 function openMatch(matchId){show('live',document.querySelectorAll('nav button')[1]);let sel=document.getElementById('scorecard-match');sel.value=String(matchId);loadScorecard();document.getElementById('scorecard').scrollIntoView({behavior:'smooth',block:'start'});}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function overText(balls){return Math.floor(balls/6)+'.'+(balls%6)}
+function isKnockoutMatch(match){
+ const stage=String(match?.stage||'').toLowerCase().replace(/[\\s_-]/g,'');
+ return ['eliminator','semifinal1','semifinal2','final','qualifier','playoff'].some(x=>stage.includes(x));
+}
+function getGroupMatchSerialMap(){
+ const groupMatches=(matchesCache||[]).filter(m=>!isKnockoutMatch(m));
+ groupMatches.sort((a,b)=>{
+  const da=String(a.match_date||''), db=String(b.match_date||'');
+  if(da!==db)return da.localeCompare(db);
+  const na=Number(a.match_number)||0, nb=Number(b.match_number)||0;
+  return na-nb || String(a.id).localeCompare(String(b.id));
+ });
+ return new Map(groupMatches.map((m,i)=>[String(m.id),i+1]));
+}
 function getDisplayMatchNumber(match){
- const n=Number(match.match_number);
- if(n===1)return 4;
- if(n===2)return 1;
- if(n===3)return 2;
- if(n===4)return 3;
- return n;
+ if(!match)return '';
+ if(isKnockoutMatch(match))return Number(match.match_number)||'';
+ const serials=getGroupMatchSerialMap();
+ return serials.get(String(match.id)) ?? (Number(match.match_number)||'');
 }
 function getOversCount(s){let a=String(s??'0').split('.');return (Number(a[0])||0)*6+(Number(a[1])||0)}
 async function loadAll(){
@@ -192,7 +204,11 @@ async function loadAll(){
  const scoringContext={match:document.getElementById('match-select')?.value,innings:document.getElementById('innings')?.value,batting:document.getElementById('batting-team')?.value,striker:document.getElementById('striker')?.value,nonStriker:document.getElementById('non-striker')?.value,bowler:document.getElementById('bowler')?.value};
  const [t,m,s,pl,ev,ps]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*'),db.from('players').select('*'),db.from('ball_events').select('*').order('created_at',{ascending:true}),db.from('match_playing_squads').select('*')]);
  if(t.error||m.error||s.error){console.error(t.error,m.error,s.error);document.getElementById('home-live').textContent='Database load error. Supabase table/policy পরীক্ষা করুন।';return;}
- teamsCache=t.data||[];matchesCache=m.data||[];matchesCache.sort((a,b)=>getDisplayMatchNumber(a)-getDisplayMatchNumber(b));scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?[]:(ev.data||[]);playingSquadsCache=ps.error?[]:(ps.data||[]);
+ teamsCache=t.data||[];matchesCache=m.data||[];matchesCache.sort((a,b)=>{
+  const da=String(a.match_date||''), db=String(b.match_date||'');
+  if(da!==db)return da.localeCompare(db);
+  return (Number(a.match_number)||0)-(Number(b.match_number)||0);
+ });scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?[]:(ev.data||[]);playingSquadsCache=ps.error?[]:(ps.data||[]);
  if(document.getElementById('admin-box')?.style.display!=='none')renderPlayerEditor();renderDeleteTeamSelector();
  if(pl.error)console.warn('Players load:',pl.error.message);
  document.getElementById('team-list').innerHTML=teamsCache.map(team=>{
