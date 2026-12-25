@@ -288,7 +288,7 @@ function getManOfTheMatch(matchId){
 function renderMatchAward(matchId){
  const m=matchesCache.find(x=>String(x.id)===String(matchId));if(!m||m.status!=='Completed')return '';
  const best=getManOfTheMatch(matchId);
- return best?`<div class="award-line">🏅 Man of the Match: <b>${esc(best.name)}</b> <span class="muted">(${best.runs} runs, ${best.wickets} wickets)${best.manual?' · Admin selected':''}</span></div>`:'<div class="award-line muted">Man of the Match: বিজয়ী দলের খেলোয়াড়দের performance পাওয়া যায়নি</div>';
+ return best?`<div class="award-line">🏅 Man of the Match: <b>${esc(best.name)}</b> <span class="muted">(${best.runs} runs, ${best.wickets} wickets)</span></div>`:'<div class="award-line muted">Man of the Match: বিজয়ী দলের খেলোয়াড়দের performance পাওয়া যায়নি</div>';
 }
 function loadManOfTheMatchEditor(m){
  const sel=document.getElementById('man-of-the-match');if(!sel||!m)return;
