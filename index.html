@@ -120,6 +120,21 @@ footer{color:#9eb2ca!important}
 .nrr-zero{color:#cbd5e1!important;font-weight:700}
 @media(max-width:600px){#team-a-squad label,#team-b-squad label{padding:9px}}
 </style>
+
+<style id="performance-layout-fix">
+#tournament-awards{display:block!important;width:100%;min-width:0}
+#tournament-awards .performance-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;margin-bottom:14px}
+#tournament-awards .award-card{box-sizing:border-box;width:100%;min-width:0;max-width:100%;overflow:hidden}
+#tournament-awards .ranking-card{display:block;width:100%;min-width:0;max-width:100%;margin:0}
+#tournament-awards .leader-list{padding-left:0;margin:12px 0 0;list-style:none;width:100%}
+#tournament-awards .leader-list li{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;flex-wrap:wrap}
+#tournament-awards .leader-name{min-width:0;flex:1 1 120px;overflow-wrap:anywhere}
+#tournament-awards .leader-team{display:inline-block;margin-left:5px;overflow-wrap:anywhere}
+#tournament-awards .leader-list li>b{flex:0 0 auto;white-space:nowrap}
+#tournament-awards .tablewrap{width:100%;max-width:100%;box-sizing:border-box}
+#tournament-awards table{width:100%;border-collapse:collapse}
+@media(max-width:700px){#tournament-awards .performance-top{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
 <header><div><div class="brand">🏏 SINAMM NIGHT CRICKET</div><div class="sub">SINAMM Night Cricket Tournament · 2026</div></div><div class="livepill">● LIVE SCORE HUB</div></header>
@@ -333,7 +348,7 @@ function renderTournamentAwards(){
  const bowlTop=Object.entries(bowl).sort((a,b)=>b[1].wickets-a[1].wickets||a[1].runs-b[1].runs).slice(0,3);
  const list=(items,type)=>items.length?`<ol class="leader-list">${items.map(([name,v])=>`<li><span class="leader-name">${esc(name)}${v.team?`<small class="leader-team">(${esc(v.team)})</small>`:''}</span><b>${type==='bat'?v.runs+' runs':v.wickets+' wickets'}</b></li>`).join('')}</ol>`:'<p class="muted">এখনো কোনো Ball-by-Ball data নেই</p>';
  const rankingTable=rows.length?`<div class="tablewrap" style="overflow-x:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse;min-width:420px"><thead><tr><th style="text-align:left;padding:9px">Rank</th><th style="text-align:left;padding:9px">Player</th><th style="text-align:left;padding:9px">Team</th><th style="text-align:right;padding:9px">Runs</th><th style="text-align:right;padding:9px">Wickets</th><th style="text-align:right;padding:9px">Points</th></tr></thead><tbody>${rows.map((p,i)=>`<tr style="border-top:1px solid #334155"><td style="padding:9px">${i+1}</td><td style="padding:9px;font-weight:700">${esc(p.name)}</td><td style="padding:9px">${esc(p.team||'—')}</td><td style="padding:9px;text-align:right">${p.runs}</td><td style="padding:9px;text-align:right">${p.wickets}</td><td style="padding:9px;text-align:right;font-weight:700">${p.points}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Player list পাওয়া যায়নি।</p>';
- box.innerHTML=`<div class="award-card leader-card"><div class="kicker">🏏 TOP 3 BATSMEN · MOST RUNS</div>${list(batTop,'bat')}</div><div class="award-card leader-card"><div class="kicker">🎯 TOP 3 BOWLERS · MOST WICKETS</div>${list(bowlTop,'bowl')}</div><div class="award-card leader-card ranking-card"><div class="kicker">🏆 ALL PLAYERS · PERFORMANCE RANKING</div><p class="muted">সব দলের সব খেলোয়াড়ের Run ও Wicket অনুযায়ী Ranking। প্রতি Run = ১ point, প্রতি Wicket = ১০ point।</p>${rankingTable}</div>`;
+ box.innerHTML=`<div class="performance-top"><div class="award-card leader-card"><div class="kicker">🏏 TOP 3 BATSMEN · MOST RUNS</div>${list(batTop,'bat')}</div><div class="award-card leader-card"><div class="kicker">🎯 TOP 3 BOWLERS · MOST WICKETS</div>${list(bowlTop,'bowl')}</div></div><div class="award-card leader-card ranking-card"><div class="kicker">🏆 ALL PLAYERS · PERFORMANCE RANKING</div><p class="muted">সব দলের সব খেলোয়াড়ের Run ও Wicket অনুযায়ী Ranking। প্রতি Run = ১ point, প্রতি Wicket = ১০ point।</p>${rankingTable}</div>`;
 }
 function selectedMatch(){return matchesCache.find(x=>String(x.id)===String(document.getElementById('match-select').value))}
 function isSelectedMatchCompleted(){const m=selectedMatch();return !!m&&m.status==='Completed';}
