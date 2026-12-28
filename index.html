@@ -297,6 +297,7 @@ async function loadAll(){
  const fixtureRows=matchesCache.map(x=>{let result=x.status==='Completed'&&x.winner?`<div class="result-line">🏁 Result: <b>${getMatchResultText(x)}</b></div>${renderMatchAward(x.id)}`:`<div class="muted">${esc(x.status||'Scheduled')}</div>`;return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(getDisplayMatchDate(x))} · Match ${esc(getDisplayMatchNumber(x))}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${result}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
  const liveRows=matchesCache.filter(x=>x.status==='Live').map(x=>{let z=scoreMap[x.id];let matchEvents=awardEventsCache.filter(e=>String(e.match_id)===String(x.id));let firstEvents=matchEvents.filter(e=>Number(e.innings)===1);let firstRuns=firstEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstLegal=firstEvents.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;let firstWickets=firstEvents.filter(e=>e.is_wicket).length;let secondEvents=matchEvents.filter(e=>Number(e.innings)===2);let secondRuns=secondEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstInningsComplete=x.status==='Innings Break'||firstLegal>=48||firstWickets>=7||secondEvents.length>0;let need=firstRuns+1-secondRuns;let chase=firstInningsComplete&&secondEvents.length&&x.status!=='Completed'&&need>0?`<br><strong style="display:inline-block;margin-top:7px;padding:7px 11px;border-radius:8px;background:#dcfce7;color:#166534">🏆 ${need} runs needed to win</strong>`:'';let completedResult=x.status==='Completed'&&x.winner?`<br><strong style="display:inline-block;margin-top:7px;padding:7px 11px;border-radius:8px;background:#dcfce7;color:#166534">🏆 ${getMatchResultText(x)}</strong>`:'';return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g, '')}')"><b>${esc(getDisplayMatchDate(x))} · Match ${esc(getDisplayMatchNumber(x))}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${z?`<span class="score">${z.runs}/${z.wickets}</span> <span class="muted">(${esc(z.overs)} overs)</span>`:'<span class="muted">Not started</span>'} <span class="status">${esc(x.status||'Scheduled')}</span>${chase}${completedResult}<br><span class="badge">View Match Details →</span></button></div>`}).join('');
  document.getElementById('fixture-list').innerHTML=fixtureRows;document.getElementById('live-list').innerHTML=liveRows;document.getElementById('home-live').innerHTML=liveRows;renderTournamentAwards();
+ refreshCompletedFixtureCards();
  const opts=matchesCache.map(x=>`<option value="${x.id}">${esc(getDisplayMatchNumber(x))}. ${esc(getDisplayMatchDate(x))} · ${esc(x.team_a)} vs ${esc(x.team_b)}</option>`).join('');
  document.getElementById('match-select').innerHTML=opts;document.getElementById('scorecard-match').innerHTML=opts;
  const scorecardSelect=document.getElementById('scorecard-match');
@@ -370,13 +371,28 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  return rows.sort((a,b)=>b.points-a.points||b.runs-a.runs||b.wickets-a.wickets||a.name.localeCompare(b.name));
 }
 function getMatchResultText(m){
- const ev=awardEventsCache.filter(e=>String(e.match_id)===String(m.id));
  if(!m||m.status!=='Completed'||!m.winner)return '';
- const innings=[1,2].map(n=>{const a=ev.filter(e=>Number(e.innings)===n);return {runs:a.reduce((t,e)=>t+(Number(e.total_runs)||0),0),wickets:a.filter(e=>e.is_wicket).length,batting:a.find(e=>e.batting_team)?.batting_team||''};});
- if(!ev.length||!innings[0].batting||!innings[1].batting)return `${esc(m.winner)} won`;
- const winnerBattedFirst=innings[0].batting===m.winner;
- if(winnerBattedFirst){const margin=Math.max(0,innings[0].runs-innings[1].runs);return `${esc(m.winner)} won by ${margin} runs`;}
- const wicketsLeft=Math.max(0,7-innings[1].wickets);return `${esc(m.winner)} won by ${wicketsLeft} wickets`;
+ const norm=v=>String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
+ const ev=awardEventsCache.filter(e=>String(e.match_id)===String(m.id));
+ const first=ev.filter(e=>Number(e.innings)===1), second=ev.filter(e=>Number(e.innings)===2);
+ const sum=a=>a.reduce((t,e)=>t+(Number(e.total_runs)||0),0);
+ const wickets=a=>a.filter(e=>isRecordedWicket(e)).length;
+ const firstRuns=sum(first),secondRuns=sum(second);
+ let firstBat=first.find(e=>e.batting_team)?.batting_team||'';
+ const teamA=String(m.team_a||''),teamB=String(m.team_b||'');
+ // Resolve a team ID stored in ball_events to its display name.
+ const resolveTeam=v=>{const t=teamsCache.find(x=>norm(x.name)===norm(v)||norm(x.team_name)===norm(v)||norm(x.id)===norm(v));return t?.name||String(v||'');};
+ firstBat=resolveTeam(firstBat);
+ const winner=resolveTeam(m.winner);
+ if(!first.length||!second.length)return `${esc(winner)} won`;
+ if(!firstBat){
+  if(m.toss_winner&&m.toss_decision){
+   firstBat=m.toss_decision==='Bat'?String(m.toss_winner):(norm(m.toss_winner)===norm(teamA)?teamB:teamA);
+  }
+ }
+ const winnerBattedFirst=norm(firstBat)===norm(winner);
+ if(winnerBattedFirst)return `${esc(winner)} won by ${Math.max(0,firstRuns-secondRuns)} runs`;
+ return `${esc(winner)} won by ${Math.max(0,7-wickets(second))} wickets`;
 }
 function getManOfTheMatch(matchId){
  const m=matchesCache.find(x=>String(x.id)===String(matchId));
@@ -392,6 +408,25 @@ function renderMatchAward(matchId){
  const best=getManOfTheMatch(matchId);
  return best?`<div class="award-line">🏅 Man of the Match: <b>${esc(best.name)}</b> <span class="muted">(${best.runs} runs, ${best.wickets} wickets)</span></div>`:'<div class="award-line muted">Man of the Match: বিজয়ী দলের খেলোয়াড়দের performance পাওয়া যায়নি</div>';
 }
+async function refreshCompletedFixtureCards(){
+ const completed=matchesCache.filter(m=>m.status==='Completed');
+ if(!completed.length)return;
+ const ids=completed.map(m=>m.id);
+ const {data,error}=await db.from('ball_events').select('*').in('match_id',ids).order('created_at',{ascending:true});
+ if(error){console.warn('Fixture award refresh:',error.message);return;}
+ const refreshed=data||[];
+ const doneIds=new Set(ids.map(String));
+ awardEventsCache=awardEventsCache.filter(e=>!doneIds.has(String(e.match_id))).concat(refreshed);
+ const rows=matchesCache.map(x=>{
+  const result=x.status==='Completed'&&x.winner
+   ?`<div class="result-line">🏁 Result: <b>${getMatchResultText(x)}</b></div>${renderMatchAward(x.id)}`
+   :`<div class="muted">${esc(x.status||'Scheduled')}</div>`;
+  return `<div class="match"><button type="button" class="match-open" onclick="openMatch('${String(x.id).replace(/'/g,'')}')"><b>${esc(getDisplayMatchDate(x))} · Match ${esc(getDisplayMatchNumber(x))}</b><br><b>${esc(x.team_a)} vs ${esc(x.team_b)}</b><br>${result}<br><span class="badge">View Match Details →</span></button></div>`;
+ }).join('');
+ const box=document.getElementById('fixture-list');if(box)box.innerHTML=rows;
+ renderTournamentAwards();
+}
+
 async function loadManOfTheMatchEditor(m){
  const sel=document.getElementById('man-of-the-match');if(!sel||!m)return;
  // Scorecard fetches events directly; refresh this match's events the same way so MOTM never relies on a stale/failed global cache.
