@@ -322,21 +322,24 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  const ev=awardEventsCache.filter(e=>String(e.match_id)===String(matchId));
  const match=matchesCache.find(m=>String(m.id)===String(matchId));
  const perf={};
- const ensure=(name,team)=>{if(!name)return null;perf[name]??={runs:0,wickets:0,fours:0,sixes:0,team:team||''};if(team)perf[name].team=team;return perf[name];};
+ const norm=value=>String(value??'').trim().toLocaleLowerCase().replace(/\s+/g,' ');
+ const teamForPlayer=name=>{const p=playersCache.find(x=>String(x.name||x.player_name||x.full_name||x.player||'').trim()===name);if(!p)return '';const t=teamsCache.find(x=>(p.team_id!=null&&String(x.id)===String(p.team_id))||String(x.name||'')===String(p.team_name||p.team||p.teamName||''));return t?.name||p.team_name||p.team||p.teamName||'';};
+ const ensure=(name,team)=>{if(!name)return null;perf[name]??={runs:0,wickets:0,fours:0,sixes:0,team:team||teamForPlayer(name)||''};if(team)perf[name].team=team;return perf[name];};
  for(const e of ev){
+  const battingTeam=String(e.batting_team||'').trim();
+  const bowlingTeam=String(e.bowling_team|| (match&&battingTeam?(norm(battingTeam)===norm(match.team_a)?match.team_b:match.team_a):'')).trim();
   const batter=String(e.striker||'').trim();
-  if(batter){const v=ensure(batter,e.batting_team||'');v.runs+=Number(e.batter_runs)||0;}
+  if(batter){const v=ensure(batter,battingTeam);v.runs+=Number(e.batter_runs)||0;}
   const bowler=String(e.bowler||'').trim();
-  if(bowler){const battingTeam=String(e.batting_team||'');const bowlingTeam=e.bowling_team||(match&&battingTeam?(battingTeam===match.team_a?match.team_b:match.team_a):'');const v=ensure(bowler,bowlingTeam);const kind=String(e.wicket_type||'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');const bowlerWicket=isRecordedWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind);if(bowlerWicket)v.wickets+=1;}
+  if(bowler){const v=ensure(bowler,bowlingTeam);const kind=String(e.wicket_type||'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');const bowlerWicket=isRecordedWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind);if(bowlerWicket)v.wickets+=1;}
  }
  let rows=Object.entries(perf).map(([name,v])=>({...v,name,points:v.runs+v.wickets*10}));
  if(winningTeamOnly){
   if(!match?.winner)return [];
-  const norm=value=>String(value??'').trim().toLocaleLowerCase().replace(/\s+/g,' ');
-  const winnerKey=norm(match.winner);
-  const winningTeam=teamsCache.find(t=>[t.name,t.team_name,t.id,t.team_id].some(v=>norm(v)===winnerKey));
-  const winnerAliases=new Set([match.winner,winningTeam?.name,winningTeam?.team_name,winningTeam?.id,winningTeam?.team_id].filter(v=>v!==undefined&&v!==null).map(norm));
-  rows=rows.filter(r=>winnerAliases.has(norm(r.team)));
+  const winnerNorm=norm(match.winner);
+  const winningTeam=teamsCache.find(t=>[t.name,t.team_name,t.id,t.team_id].some(v=>norm(v)===winnerNorm));
+  const aliases=new Set([match.winner,winningTeam?.name,winningTeam?.team_name,winningTeam?.id,winningTeam?.team_id].filter(v=>v!==undefined&&v!==null).map(norm));
+  rows=rows.filter(r=>aliases.has(norm(r.team)));
  }
  return rows.sort((a,b)=>b.points-a.points||b.runs-a.runs||b.wickets-a.wickets||a.name.localeCompare(b.name));
 }
@@ -367,7 +370,9 @@ function loadManOfTheMatchEditor(m){
  const sel=document.getElementById('man-of-the-match');if(!sel||!m)return;
  const winning=getMatchPerformance(m.id,true),automatic=winning[0];
  sel.innerHTML='<option value="">Automatic selection'+(automatic?' — '+esc(automatic.name):'')+'</option>'+winning.map(p=>`<option value="${esc(p.name)}">${esc(p.name)} · ${p.points} points</option>`).join('');
- sel.value=winning.some(p=>p.name===m.man_of_the_match)?m.man_of_the_match:'';
+ // The dropdown itself now selects the automatic winner instead of leaving the blank placeholder selected.
+ const saved=winning.find(p=>p.name===m.man_of_the_match);
+ sel.value=saved?saved.name:(automatic?automatic.name:'');
  document.getElementById('mom-msg').textContent=automatic?`Automatic choice: ${automatic.name} (${automatic.points} points · ${automatic.runs} runs, ${automatic.wickets} wickets)`:'বিজয়ী দলের performance data পাওয়া যায়নি।';
 }
 async function saveManOfTheMatch(){
@@ -534,7 +539,12 @@ function loadAdminMatch(){let m=selectedMatch();if(!m)return;loadManOfTheMatchEd
 function syncTossBattingTeam(showMessage=true){let m=selectedMatch();if(!m)return;let winner=document.getElementById('toss-winner').value,decision=document.getElementById('toss-decision').value;if(!winner||!decision)return;let other=winner===m.team_a?m.team_b:m.team_a;document.getElementById('batting-team').value=decision==='Bat'?winner:other;if(showMessage)setMsg(`Toss অনুযায়ী ${document.getElementById('batting-team').value} প্রথমে ব্যাট করবে।`);}
 async function login(){let email=document.getElementById('email').value,password=document.getElementById('password').value;let {data,error}=await db.auth.signInWithPassword({email,password});document.getElementById('auth-msg').textContent=error?error.message:'Login successful';if(!error){document.getElementById('auth-box').style.display='none';document.getElementById('admin-box').style.display='block';renderPlayerEditor();document.getElementById('who').textContent='Logged in: '+data.user.email;}}
 async function logout(){await db.auth.signOut();document.getElementById('auth-box').style.display='block';document.getElementById('admin-box').style.display='none';}
-async function saveMatchStatus(){let m=selectedMatch();if(!m)return;if(m.status==='Completed'){setMsg('এই ম্যাচ Completed — আর status বা তথ্য পরিবর্তন করা যাবে না।',false);applyCompletedMatchLock();return;}let status=document.getElementById('match-status').value,toss_winner=document.getElementById('toss-winner').value,toss_decision=document.getElementById('toss-decision').value,winner=document.getElementById('match-winner').value;let batting_team=document.getElementById('batting-team').value.trim();if((toss_winner&&!toss_decision)||(!toss_winner&&toss_decision)){setMsg('Toss Winner এবং Toss Decision—দুটিই নির্বাচন করুন।',false);return;}if(toss_winner&&toss_decision){let other=toss_winner===m.team_a?m.team_b:m.team_a;batting_team=toss_decision==='Bat'?toss_winner:other;}if(status==='Completed'&&!winner){setMsg('Completed করার আগে Match Winner নির্বাচন করুন।',false);return;}let {error}=await db.from('matches').update({status,batting_team,toss_winner:toss_winner||null,toss_decision:toss_decision||null,winner:winner||null}).eq('id',m.id);if(error){setMsg('Status save failed: '+error.message+' — আগে toss columns-এর SQL migration চালাতে হবে।',false);return;}document.getElementById('scorecard-match').value=String(m.id);await loadAll();if(status==='Completed'){const best=getMatchPerformance(m.id,true)[0];if(best){const saved=await db.from('matches').update({man_of_the_match:best.name}).eq('id',m.id);if(saved.error){setMsg('Match completed, but automatic Man of the Match save failed: '+saved.error.message,false);return;}}await updateKnockoutFixtures();await updateKnockoutProgression();await loadAll();}setMsg(status==='Completed'?'Match completed. Automatic Man of the Match selected and saved.':'Match status, toss ও winner saved.');applyCompletedMatchLock();}
+async function saveMatchStatus(){let m=selectedMatch();if(!m)return;if(m.status==='Completed'){setMsg('এই ম্যাচ Completed — আর status বা তথ্য পরিবর্তন করা যাবে না।',false);applyCompletedMatchLock();return;}let status=document.getElementById('match-status').value,toss_winner=document.getElementById('toss-winner').value,toss_decision=document.getElementById('toss-decision').value,winner=document.getElementById('match-winner').value;let batting_team=document.getElementById('batting-team').value.trim();if((toss_winner&&!toss_decision)||(!toss_winner&&toss_decision)){setMsg('Toss Winner এবং Toss Decision—দুটিই নির্বাচন করুন।',false);return;}if(toss_winner&&toss_decision){let other=toss_winner===m.team_a?m.team_b:m.team_a;batting_team=toss_decision==='Bat'?toss_winner:other;}if(status==='Completed'&&!winner){setMsg('Completed করার আগে Match Winner নির্বাচন করুন।',false);return;}let {error}=await db.from('matches').update({status,batting_team,toss_winner:toss_winner||null,toss_decision:toss_decision||null,winner:winner||null}).eq('id',m.id);if(error){setMsg('Status save failed: '+error.message+' — আগে toss columns-এর SQL migration চালাতে হবে।',false);return;}setMsg('Match status, toss ও winner saved.');document.getElementById('scorecard-match').value=String(m.id);await loadAll();if(status==='Completed'){
+  // Persist the automatic Man of the Match at completion, not just show a suggestion in the dropdown.
+  const best=getMatchPerformance(m.id,true)[0];
+  if(best){const saved=await db.from('matches').update({man_of_the_match:best.name}).eq('id',m.id);if(saved.error){setMsg('Match completed, but automatic Man of the Match could not be saved: '+saved.error.message,false);}else{setMsg(`Match completed. Automatic Man of the Match: ${best.name} (${best.points} points).`);}}
+  await updateKnockoutFixtures();await updateKnockoutProgression();await loadAll();
+ }applyCompletedMatchLock();}
 async function fetchEvents(matchId){let {data,error}=await db.from('ball_events').select('*').eq('match_id',matchId).order('created_at',{ascending:true});if(error){console.error(error);return [];}return data||[];}
 async function currentState(matchId,inn){let es=await fetchEvents(matchId);let list=es.filter(e=>Number(e.innings)===Number(inn));let runs=list.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let wk=list.filter(e=>e.is_wicket).length;let legal=list.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;return {events:list,runs,wk,legal,overs:overText(legal)};}
 async function writeScore(m,inn){let st=await currentState(m.id,inn);let {error}=await db.from('live_scores').upsert({match_id:Number(m.id),runs:st.runs,wickets:st.wk,overs:st.overs,updated_at:new Date().toISOString()},{onConflict:'match_id'});if(error)throw error;return st;}
