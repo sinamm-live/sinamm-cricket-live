@@ -234,6 +234,21 @@ const SUPABASE_KEY="sb_publishable_AT7PnhnvGHzd67G6ugAlig_0c8_qvLZ";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let matchesCache=[],teamsCache=[],playersCache=[],scoresCache=[],eventsCache=[],awardEventsCache=[],playingSquadsCache=[];
 let completedMatchEditMode=false,lastLoadedAdminMatchId=null;
+// Supabase REST responses are capped (commonly at 1,000 rows). Fetch every page so newer matches are not silently omitted.
+async function fetchAllBallEvents(matchIds=null){
+ const all=[];let from=0;const pageSize=1000;
+ while(true){
+  let q=db.from('ball_events').select('*');
+  if(Array.isArray(matchIds)&&matchIds.length)q=q.in('match_id',matchIds);
+  const {data,error}=await q.order('created_at',{ascending:true}).range(from,from+pageSize-1);
+  if(error)throw error;
+  const page=data||[];all.push(...page);
+  if(page.length<pageSize)break;
+  from+=pageSize;
+ }
+ return all;
+}
+
 function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.style.display=s.id===id?'block':'none');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let active=btn||document.querySelector(`nav button[onclick=\"show('${id}',this)\"]`);if(active)active.classList.add('active');if(id==='points')renderPoints();if(id==='live'&&matchesCache.length&&document.getElementById('scorecard-match').value)loadScorecard();}
 function openMatch(matchId){show('live',document.querySelectorAll('nav button')[1]);let sel=document.getElementById('scorecard-match');sel.value=String(matchId);loadScorecard();document.getElementById('scorecard').scrollIntoView({behavior:'smooth',block:'start'});}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -280,14 +295,15 @@ async function loadAll(){
  // Keep the admin scoring context while refreshing scores from Supabase.
  const selectedScorecardId=document.getElementById('scorecard-match')?.value||'';
  const scoringContext={match:document.getElementById('match-select')?.value,innings:document.getElementById('innings')?.value,batting:document.getElementById('batting-team')?.value,striker:document.getElementById('striker')?.value,nonStriker:document.getElementById('non-striker')?.value,bowler:document.getElementById('bowler')?.value};
- const [t,m,s,pl,ev,ps]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*'),db.from('players').select('*'),db.from('ball_events').select('*').order('created_at',{ascending:true}),db.from('match_playing_squads').select('*')]);
+ const [t,m,s,pl,ps]=await Promise.all([db.from('teams').select('*').order('name'),db.from('matches').select('*').order('match_date').order('match_number'),db.from('live_scores').select('*'),db.from('players').select('*'),db.from('match_playing_squads').select('*')]);
+ let allBallEvents=[];try{allBallEvents=await fetchAllBallEvents();}catch(eventError){console.error('Ball events load:',eventError);}
+ const ev={data:allBallEvents,error:null};
  if(t.error||m.error||s.error){console.error(t.error,m.error,s.error);document.getElementById('home-live').textContent='Database load error. Supabase table/policy পরীক্ষা করুন।';return;}
  teamsCache=t.data||[];matchesCache=m.data||[];matchesCache.sort((a,b)=>{
   const da=String(a.match_date||''), db=String(b.match_date||'');
   if(da!==db)return da.localeCompare(db);
   return (Number(a.match_number)||0)-(Number(b.match_number)||0);
- });scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?awardEventsCache:(ev.data||[]);playingSquadsCache=ps.error?[]:(ps.data||[]);
- if(ev.error){console.error('ball_events load failed:',ev.error);const live=document.getElementById('home-live');if(live)live.innerHTML=`<span style="color:#fecaca">Ball events load failed: ${esc(ev.error.message)}</span>`;}
+ });scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?[]:(ev.data||[]);playingSquadsCache=ps.error?[]:(ps.data||[]);
  if(document.getElementById('admin-box')?.style.display!=='none')renderPlayerEditor();renderDeleteTeamSelector();
  if(pl.error)console.warn('Players load:',pl.error.message);
  document.getElementById('team-list').innerHTML=teamsCache.map(team=>{
@@ -326,10 +342,10 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  const match=matchesCache.find(m=>String(m.id)===String(matchId));
  if(!match)return [];
  const norm=value=>String(value??'').trim().toLocaleLowerCase().replace(/\s+/g,' ');
- const resolveTeam=value=>{const t=teamsCache.find(t=>[t.name,t.team_name,t.id,t.team_id].some(v=>norm(v)===norm(value)));return t?.name||String(value??'').trim();};
- const winnerName=resolveTeam(match.winner);
- const winnerNorm=norm(winnerName);
- const winnerAliases=new Set([match.winner,winnerName].filter(v=>v!==undefined&&v!==null).map(norm));
+ const winnerNorm=norm(match.winner);
+ const winnerTeam=teamsCache.find(t=>[t.name,t.team_name,t.id,t.team_id].some(v=>norm(v)===winnerNorm));
+ const winnerName=winnerTeam?.name||match.winner||'';
+ const winnerAliases=new Set([match.winner,winnerName,winnerTeam?.team_name,winnerTeam?.id,winnerTeam?.team_id].filter(v=>v!==undefined&&v!==null).map(norm));
  const teamNameForPlayer=p=>{
   if(!p)return '';
   const byId=teamsCache.find(t=>p.team_id!=null&&String(t.id)===String(p.team_id));
@@ -347,8 +363,7 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  };
  // Build canonical player names from the full winning squad and player table.
  if(winningTeamOnly){
-  // Include actual batters recorded for the winning team, even if the squad/player mapping is stale.
-  const roster=playingSquadsCache.find(x=>String(x.match_id)===String(matchId)&&norm(resolveTeam(x.team_name))===winnerNorm);
+  const roster=playingSquadsCache.find(x=>String(x.match_id)===String(matchId)&&norm(x.team_name)===norm(winnerName));
   (roster?.player_names||[]).forEach(n=>{canonicalNames.set(norm(n),String(n).trim());ensure(n,winnerName);});
   playersCache.forEach(p=>{const n=playerName(p),team=teamNameForPlayer(p);if(n&&winnerAliases.has(norm(team))){canonicalNames.set(norm(n),n);ensure(n,winnerName);}});
  }else{
@@ -365,11 +380,9 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  if(winningTeamOnly){
   // Only names in the winning team's own roster are eligible; event team labels can vary by ID/name.
   const winnerPlayerKeys=new Set();
-  const roster=playingSquadsCache.find(x=>String(x.match_id)===String(matchId)&&norm(resolveTeam(x.team_name))===winnerNorm);
+  const roster=playingSquadsCache.find(x=>String(x.match_id)===String(matchId)&&norm(x.team_name)===norm(winnerName));
   (roster?.player_names||[]).forEach(n=>winnerPlayerKeys.add(norm(n)));
   playersCache.forEach(p=>{const n=playerName(p);if(n&&winnerAliases.has(norm(teamNameForPlayer(p))))winnerPlayerKeys.add(norm(n));});
-  // Event batting_team is authoritative for this match; use it to include the winning side's batters.
-  for(const e of ev){if(norm(resolveTeam(e.batting_team))===winnerNorm){const n=String(e.striker||e.batter||e.batsman||'').trim();if(n)winnerPlayerKeys.add(norm(n));}}
   rows=rows.filter(r=>winnerPlayerKeys.has(norm(r.name)));
  }
  rows.forEach(r=>r.points=r.runs+r.wickets*10);
@@ -397,7 +410,7 @@ function getMatchResultText(m){
  }
  const winnerBattedFirst=norm(firstBat)===norm(winner);
  if(winnerBattedFirst)return `${esc(winner)} won by ${Math.max(0,firstRuns-secondRuns)} runs`;
- return `${esc(winner)} won by ${Math.max(0,7-wickets(second))} wickets`;
+ return `${esc(winner)} won by ${Math.max(0,8-wickets(second))} wickets`;
 }
 function getManOfTheMatch(matchId){
  // Always derive the completed-match award from current performance data.
@@ -415,9 +428,7 @@ async function refreshCompletedFixtureCards(){
  const completed=matchesCache.filter(m=>m.status==='Completed');
  if(!completed.length)return;
  const ids=completed.map(m=>m.id);
- const {data,error}=await db.from('ball_events').select('*').in('match_id',ids).order('created_at',{ascending:true});
- if(error){console.warn('Fixture award refresh:',error.message);return;}
- const refreshed=data||[];
+ let refreshed=[];try{refreshed=await fetchAllBallEvents(ids);}catch(error){console.warn('Fixture award refresh:',error.message);return;}
  const doneIds=new Set(ids.map(String));
  awardEventsCache=awardEventsCache.filter(e=>!doneIds.has(String(e.match_id))).concat(refreshed);
  const rows=matchesCache.map(x=>{
@@ -745,7 +756,7 @@ async function loadScorecard(){
  let inns=[1,2],html='';
  for(let inn of inns){
   let arr=es.filter(e=>Number(e.innings)===inn),total=arr.reduce((a,e)=>a+(Number(e.total_runs)||0),0),wk=arr.filter(e=>e.is_wicket).length,legal=arr.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;
-  let matchInfo=matchesCache.find(m=>String(m.id)===String(id));if(inn===2){let firstEvents=es.filter(e=>Number(e.innings)===1);let firstRuns=firstEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstLegal=firstEvents.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;let firstWickets=firstEvents.filter(e=>e.is_wicket).length;let secondStarted=arr.length>0;let firstInningsComplete=matchInfo?.status==='Innings Break'||firstLegal>=48||firstWickets>=7||secondStarted;let target=firstRuns+1,needed=Math.max(0,target-total);let chaseWinner=es.slice().reverse().find(e=>Number(e.innings)===2&&e.batting_team)?.batting_team||es.find(e=>Number(e.innings)===1&&e.batting_team)?.batting_team||'';let chaseResult=needed<=0?`${esc(chaseWinner||'Chasing team')} won by ${Math.max(0,7-wk)} wickets`:'';if(firstInningsComplete&&(secondStarted||matchInfo?.status==='Innings Break')){let chaseText=needed>0?`<div style="margin:10px 0 14px;padding:12px 14px;border-radius:10px;background:#dcfce7;color:#166534;font-weight:800;font-size:18px">🏆 ${needed} runs needed to win <span style="font-size:13px;font-weight:600">(Target: ${target})</span></div>`:`<div style="margin:10px 0 14px;padding:12px 14px;border-radius:10px;background:#dcfce7;color:#166534;font-weight:800;font-size:18px">🏆 ${chaseResult}</div>`;html+=chaseText;}}html+=`<h3>${inn===1?'1st':'2nd'} Innings · ${total}/${wk} (${overText(legal)} overs) ${wk>=7?'<b style="color:#b91c1c">· ALL OUT</b>':''}</h3>`;if(inn===1&&matchInfo?.toss_winner&&matchInfo?.toss_decision)html+=`<p class="muted">Toss: ${esc(matchInfo.toss_winner)} won and elected to ${matchInfo.toss_decision==='Bat'?'bat':'bowl'}.</p>`;
+  let matchInfo=matchesCache.find(m=>String(m.id)===String(id));if(inn===2){let firstEvents=es.filter(e=>Number(e.innings)===1);let firstRuns=firstEvents.reduce((a,e)=>a+(Number(e.total_runs)||0),0);let firstLegal=firstEvents.filter(e=>!['wide','no_ball'].includes(e.extra_type||'')).length;let firstWickets=firstEvents.filter(e=>e.is_wicket).length;let secondStarted=arr.length>0;let firstInningsComplete=matchInfo?.status==='Innings Break'||firstLegal>=48||firstWickets>=7||secondStarted;let target=firstRuns+1,needed=Math.max(0,target-total);let chaseWinner=es.slice().reverse().find(e=>Number(e.innings)===2&&e.batting_team)?.batting_team||es.find(e=>Number(e.innings)===1&&e.batting_team)?.batting_team||'';let chaseResult=needed<=0?`${esc(chaseWinner||'Chasing team')} won by ${Math.max(0,8-wk)} wickets`:'';if(firstInningsComplete&&(secondStarted||matchInfo?.status==='Innings Break')){let chaseText=needed>0?`<div style="margin:10px 0 14px;padding:12px 14px;border-radius:10px;background:#dcfce7;color:#166534;font-weight:800;font-size:18px">🏆 ${needed} runs needed to win <span style="font-size:13px;font-weight:600">(Target: ${target})</span></div>`:`<div style="margin:10px 0 14px;padding:12px 14px;border-radius:10px;background:#dcfce7;color:#166534;font-weight:800;font-size:18px">🏆 ${chaseResult}</div>`;html+=chaseText;}}html+=`<h3>${inn===1?'1st':'2nd'} Innings · ${total}/${wk} (${overText(legal)} overs) ${wk>=7?'<b style="color:#b91c1c">· ALL OUT</b>':''}</h3>`;if(inn===1&&matchInfo?.toss_winner&&matchInfo?.toss_decision)html+=`<p class="muted">Toss: ${esc(matchInfo.toss_winner)} won and elected to ${matchInfo.toss_decision==='Bat'?'bat':'bowl'}.</p>`;
   if(!arr.length){html+='<p class="muted">এই ইনিংসে এখনো কোনো বল রেকর্ড হয়নি।</p>';continue;}
   let currentStriker=arr[arr.length-1]?.striker||'';
   let bat={},dismissals={};arr.forEach(e=>{let striker=e.striker||'Batter',nonStriker=e.non_striker||'';bat[striker]??={r:0,b:0,f:0,s:0};if(nonStriker)bat[nonStriker]??={r:0,b:0,f:0,s:0};bat[striker].r+=Number(e.batter_runs)||0;if((e.extra_type||'')!=='wide')bat[striker].b++;if(Number(e.batter_runs)===4)bat[striker].f++;if(Number(e.batter_runs)===6)bat[striker].s++;if(e.is_wicket&&e.dismissed_batter)dismissals[String(e.dismissed_batter).trim()]=displayWicketReason(e.wicket_type);});
