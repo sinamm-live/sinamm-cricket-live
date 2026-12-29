@@ -324,75 +324,37 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
  const ev=awardEventsCache.filter(e=>String(e.match_id)===String(matchId));
  const match=matchesCache.find(m=>String(m.id)===String(matchId));
  if(!match)return [];
- const norm=value=>String(value??'').trim().toLocaleLowerCase().replace(/\s+/g,' ');
- const winnerNorm=norm(match.winner);
- const winnerTeam=teamsCache.find(t=>[t.name,t.team_name,t.id,t.team_id].some(v=>norm(v)===winnerNorm));
- const winnerName=winnerTeam?.name||match.winner||'';
- const winnerAliases=new Set([match.winner,winnerName,winnerTeam?.team_name,winnerTeam?.id,winnerTeam?.team_id].filter(v=>v!==undefined&&v!==null).map(norm));
- const teamNameForPlayer=p=>{
-  if(!p)return '';
-  const byId=teamsCache.find(t=>p.team_id!=null&&String(t.id)===String(p.team_id));
-  const raw=p.team_name||p.team||p.teamName||'';
-  const byName=teamsCache.find(t=>norm(t.name)===norm(raw)||norm(t.team_name)===norm(raw));
-  return byId?.name||byName?.name||raw||'';
- };
- const perf={},canonicalNames=new Map();
- const ensure=(name,team)=>{
-  const key=norm(name);if(!key)return null;
-  const canonical=canonicalNames.get(key)||String(name).trim();
-  if(!perf[key])perf[key]={name:canonical,runs:0,wickets:0,team:team||'',points:0};
-  else if(!perf[key].team&&team)perf[key].team=team;
-  return perf[key];
- };
- // Build canonical player names from the full winning squad and player table.
- if(winningTeamOnly){
-  const roster=playingSquadsCache.find(x=>String(x.match_id)===String(matchId)&&norm(x.team_name)===norm(winnerName));
-  (roster?.player_names||[]).forEach(n=>{canonicalNames.set(norm(n),String(n).trim());ensure(n,winnerName);});
-  playersCache.forEach(p=>{const n=playerName(p),team=teamNameForPlayer(p);if(n&&winnerAliases.has(norm(team))){canonicalNames.set(norm(n),n);ensure(n,winnerName);}});
- }else{
-  playersCache.forEach(p=>{const n=playerName(p);if(n){canonicalNames.set(norm(n),n);ensure(n,teamNameForPlayer(p));}});
- }
- const isWicket=e=>isRecordedWicket(e);
+ const norm=v=>String(v??'').trim().toLocaleLowerCase().replace(/\\s+/g,' ');
+ const resolveTeam=v=>{const t=teamsCache.find(x=>[x.name,x.team_name,x.id,x.team_id].some(z=>norm(z)===norm(v)));return t?.name||String(v||'');};
+ const winnerName=resolveTeam(match.winner);
+ const teamA=resolveTeam(match.team_a),teamB=resolveTeam(match.team_b);
+ const perf={};
+ const ensure=(name,team)=>{const key=norm(name);if(!key)return null;if(!perf[key])perf[key]={name:String(name).trim(),runs:0,wickets:0,team:team||'',points:0};else if(!perf[key].team&&team)perf[key].team=team;return perf[key];};
  for(const e of ev){
+  const battingTeam=resolveTeam(e.batting_team);
   const batter=String(e.striker||e.batter||e.batsman||'').trim();
-  if(batter){const v=ensure(batter,'');v.runs+=Number(e.batter_runs??e.batsman_runs??e.bat_runs??e.runs_scored??0)||0;}
+  if(batter){const p=ensure(batter,battingTeam);p.runs+=Number(e.batter_runs??e.batsman_runs??e.bat_runs??e.runs_scored??0)||0;}
   const bowler=String(e.bowler||'').trim();
-  if(bowler){const v=ensure(bowler,'');const kind=norm(e.wicket_type).replace(/[_-]+/g,' ');if(isWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind))v.wickets+=1;}
+  if(bowler){const bowlingTeam=norm(battingTeam)===norm(teamA)?teamB:teamA;const p=ensure(bowler,bowlingTeam);const kind=norm(e.wicket_type).replace(/[_-]+/g,' ');if(isRecordedWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind))p.wickets+=1;}
  }
  let rows=Object.values(perf);
- if(winningTeamOnly){
-  // Only names in the winning team's own roster are eligible; event team labels can vary by ID/name.
-  const winnerPlayerKeys=new Set();
-  const roster=playingSquadsCache.find(x=>String(x.match_id)===String(matchId)&&norm(x.team_name)===norm(winnerName));
-  (roster?.player_names||[]).forEach(n=>winnerPlayerKeys.add(norm(n)));
-  playersCache.forEach(p=>{const n=playerName(p);if(n&&winnerAliases.has(norm(teamNameForPlayer(p))))winnerPlayerKeys.add(norm(n));});
-  rows=rows.filter(r=>winnerPlayerKeys.has(norm(r.name)));
- }
- rows.forEach(r=>r.points=r.runs+r.wickets*10);
+ if(winningTeamOnly)rows=rows.filter(p=>norm(p.team)===norm(winnerName));
+ rows.forEach(p=>p.points=p.runs+p.wickets*10);
  return rows.sort((a,b)=>b.points-a.points||b.runs-a.runs||b.wickets-a.wickets||a.name.localeCompare(b.name));
 }
 function getMatchResultText(m){
  if(!m||m.status!=='Completed'||!m.winner)return '';
- const norm=v=>String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
+ const norm=v=>String(v??'').trim().toLowerCase().replace(/\\s+/g,' ');
  const ev=awardEventsCache.filter(e=>String(e.match_id)===String(m.id));
- const first=ev.filter(e=>Number(e.innings)===1), second=ev.filter(e=>Number(e.innings)===2);
+ const first=ev.filter(e=>Number(e.innings)===1),second=ev.filter(e=>Number(e.innings)===2);
  const sum=a=>a.reduce((t,e)=>t+(Number(e.total_runs)||0),0);
  const wickets=a=>a.filter(e=>isRecordedWicket(e)).length;
+ if(!first.length||!second.length)return `${esc(m.winner)} won (match score data unavailable)`;
  const firstRuns=sum(first),secondRuns=sum(second);
- let firstBat=first.find(e=>e.batting_team)?.batting_team||'';
- const teamA=String(m.team_a||''),teamB=String(m.team_b||'');
- // Resolve a team ID stored in ball_events to its display name.
- const resolveTeam=v=>{const t=teamsCache.find(x=>norm(x.name)===norm(v)||norm(x.team_name)===norm(v)||norm(x.id)===norm(v));return t?.name||String(v||'');};
- firstBat=resolveTeam(firstBat);
+ const resolveTeam=v=>{const t=teamsCache.find(x=>[x.name,x.team_name,x.id,x.team_id].some(z=>norm(z)===norm(v)));return t?.name||String(v||'');};
+ const firstBat=resolveTeam(first.find(e=>e.batting_team)?.batting_team);
  const winner=resolveTeam(m.winner);
- if(!first.length||!second.length)return `${esc(winner)} won (margin unavailable — innings score data incomplete)`;
- if(!firstBat){
-  if(m.toss_winner&&m.toss_decision){
-   firstBat=m.toss_decision==='Bat'?String(m.toss_winner):(norm(m.toss_winner)===norm(teamA)?teamB:teamA);
-  }
- }
- const winnerBattedFirst=norm(firstBat)===norm(winner);
- if(winnerBattedFirst)return `${esc(winner)} won by ${Math.max(0,firstRuns-secondRuns)} runs`;
+ if(norm(firstBat)===norm(winner))return `${esc(winner)} won by ${Math.max(0,firstRuns-secondRuns)} runs`;
  return `${esc(winner)} won by ${Math.max(0,7-wickets(second))} wickets`;
 }
 function getManOfTheMatch(matchId){
