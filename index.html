@@ -254,7 +254,7 @@ function openMatch(matchId){show('live',document.querySelectorAll('nav button')[
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function overText(balls){return Math.floor(balls/6)+'.'+(balls%6)}
 function normalizeStage(stage){
- return String(stage||'').trim().toLowerCase().replace(/[\\s_-]+/g,'');
+ return String(stage||'').trim().toLowerCase().replace(/[\s_-]+/g,'');
 }
 function isKnockoutMatch(match){
  const stage=normalizeStage(match?.stage);
@@ -863,5 +863,5 @@ async function updateKnockoutProgression(){
  if(sf2.winner){const {error}=await db.from('matches').update({team_b:sf2.winner}).eq('id',final.id);if(error)console.error(error);}
 }
 async function initRealtime(){db.channel('sinamm-live').on('postgres_changes',{event:'*',schema:'public',table:'live_scores'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'ball_events'},()=>{loadAll();loadScorecard()}).subscribe();}
-document.getElementById('innings').addEventListener('change',()=>{refreshRoleOptions();refreshNextBatterPanel();});document.getElementById('batting-team').addEventListener('change',()=>{refreshRoleOptions();refreshNextBatterPanel();});loadAll();initRealtime();
+document.getElementById('innings').addEventListener('change',()=>{refreshRoleOptions();refreshNextBatterPanel();});document.getElementById('batting-team').addEventListener('change',()=>{refreshRoleOptions();refreshNextBatterPanel();});loadAll().then(()=>updateKnockoutFixtures()).catch(err=>{console.error('Initial qualification check failed:',err);});initRealtime();
 </script></body></html>
