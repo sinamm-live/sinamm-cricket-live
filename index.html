@@ -253,9 +253,20 @@ function show(id,btn){document.querySelectorAll('main>section').forEach(s=>s.sty
 function openMatch(matchId){show('live',document.querySelectorAll('nav button')[1]);let sel=document.getElementById('scorecard-match');sel.value=String(matchId);loadScorecard();document.getElementById('scorecard').scrollIntoView({behavior:'smooth',block:'start'});}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function overText(balls){return Math.floor(balls/6)+'.'+(balls%6)}
+function normalizeStage(stage){
+ return String(stage||'').trim().toLowerCase().replace(/[\\s_-]+/g,'');
+}
 function isKnockoutMatch(match){
- const stage=String(match?.stage||'').toLowerCase().replace(/[\\s_-]/g,'');
+ const stage=normalizeStage(match?.stage);
  return ['eliminator','semifinal1','semifinal2','final','qualifier','playoff'].some(x=>stage.includes(x));
+}
+function isGroupMatch(match){
+ // The matches table contains the group fixtures plus the known knockout fixtures.
+ // Treat every non-knockout stage as a group-stage fixture so alternate group labels work.
+ return !isKnockoutMatch(match);
+}
+function isCompletedMatch(match){
+ return String(match?.status||'').trim().toLowerCase()==='completed' && !!match?.winner;
 }
 function getGroupMatchSerialMap(){
  const groupMatches=(matchesCache||[]).filter(m=>!isKnockoutMatch(m));
@@ -781,7 +792,7 @@ async function loadScorecard(){
  box.innerHTML=html;
 }
 async function getStandings(){
- const done=matchesCache.filter(m=>m.stage==='Group'&&m.status==='Completed'&&m.winner);
+ const done=matchesCache.filter(m=>isGroupMatch(m)&&isCompletedMatch(m));
  const stats=teamsCache.map(t=>({name:t.name,p:0,w:0,l:0,pts:0,scored:0,forBalls:0,conceded:0,againstBalls:0,nrr:0}));
  if(!done.length)return stats;
  const ids=done.map(m=>m.id);
@@ -814,16 +825,16 @@ async function renderPoints(){
  box.innerHTML=`<div class="tablewrap"><table><tr><th>Team</th><th>P</th><th>W</th><th>L</th><th>Pts</th><th>NRR</th></tr>${stats.map(x=>{const nrrClass=x.nrr>0?'nrr-positive':x.nrr<0?'nrr-negative':'nrr-zero';const nrrText=`${x.nrr>0?'+':''}${x.nrr.toFixed(3)}`;return `<tr><td>${esc(x.name)}</td><td>${x.p}</td><td>${x.w}</td><td>${x.l}</td><td><b>${x.pts}</b></td><td><span class="${nrrClass}">${nrrText}</span></td></tr>`;}).join('')}</table></div><p class="muted">Points: Win = 2. NRR ball_events-এর batting_team, total_runs ও legal deliveries থেকে হিসাব হয়। ৭ উইকেটে All Out হলে NRR-এর জন্য ৮ ওভার (৪৮ বল) ধরা হয়।</p>`;
 }
 async function updateKnockoutFixtures(){
- const groups=matchesCache.filter(m=>m.stage==='Group');
- if(groups.length!==10||groups.some(m=>m.status!=='Completed'||!m.winner)){setMsg('Automatic Qualification এখনো হয়নি: ১০টি Group Match Completed এবং প্রতিটির Winner প্রয়োজন।',false);return false;}
+ const groups=matchesCache.filter(isGroupMatch);
+ if(groups.length!==10||groups.some(m=>!isCompletedMatch(m))){setMsg('Automatic Qualification এখনো হয়নি: ১০টি Group Stage Match Completed এবং প্রতিটির Winner প্রয়োজন।',false);return false;}
  const standings=await getStandings();
  if(standings.length<5){setMsg('৫টি দলের Points Table পাওয়া যায়নি।',false);return false;}
- const ko=matchesCache.filter(m=>m.stage!=='Group');
- const findStage=(...names)=>ko.find(m=>names.includes(String(m.stage||'').toLowerCase().replace(/[\s-]/g,'')));
- const elim=ko.find(m=>String(m.stage).toLowerCase()==='eliminator');
- const sf1=ko.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal1');
- const sf2=ko.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal2');
- const final=ko.find(m=>String(m.stage).toLowerCase()==='final');
+ const ko=matchesCache.filter(isKnockoutMatch);
+ const findStage=(...names)=>ko.find(m=>names.includes(normalizeStage(m.stage)));
+ const elim=findStage('eliminator');
+ const sf1=findStage('semifinal1');
+ const sf2=findStage('semifinal2');
+ const final=findStage('final');
  if(!elim||!sf1||!sf2||!final){setMsg('Knockout fixture stage name database-এ মিলছে না।',false);return false;}
  const changes=[
   [elim,{team_a:standings[2].name,team_b:standings[3].name}],
@@ -842,10 +853,10 @@ async function updateKnockoutFixtures(){
  return true;
 }
 async function updateKnockoutProgression(){
- const elim=matchesCache.find(m=>String(m.stage).toLowerCase()==='eliminator');
- const sf1=matchesCache.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal1');
- const sf2=matchesCache.find(m=>String(m.stage).toLowerCase().replace(/[\s-]/g,'')==='semifinal2');
- const final=matchesCache.find(m=>String(m.stage).toLowerCase()==='final');
+ const elim=matchesCache.find(m=>normalizeStage(m.stage)==='eliminator');
+ const sf1=matchesCache.find(m=>normalizeStage(m.stage)==='semifinal1');
+ const sf2=matchesCache.find(m=>normalizeStage(m.stage)==='semifinal2');
+ const final=matchesCache.find(m=>normalizeStage(m.stage)==='final');
  if(!elim||!sf1||!sf2||!final)return;
  if(elim.winner&&sf1.winner){const loser=sf1.winner===sf1.team_a?sf1.team_b:sf1.team_a;const {error}=await db.from('matches').update({team_a:loser,team_b:elim.winner}).eq('id',sf2.id);if(error)console.error(error);}
  if(sf1.winner){const {error}=await db.from('matches').update({team_a:sf1.winner}).eq('id',final.id);if(error)console.error(error);}
