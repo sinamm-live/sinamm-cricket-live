@@ -385,7 +385,7 @@ function getMatchResultText(m){
  const resolveTeam=v=>{const t=teamsCache.find(x=>norm(x.name)===norm(v)||norm(x.team_name)===norm(v)||norm(x.id)===norm(v));return t?.name||String(v||'');};
  firstBat=resolveTeam(firstBat);
  const winner=resolveTeam(m.winner);
- if(!first.length||!second.length)return `${esc(winner)} won`;
+ if(!first.length||!second.length)return `${esc(winner)} won (margin unavailable — innings score data incomplete)`;
  if(!firstBat){
   if(m.toss_winner&&m.toss_decision){
    firstBat=m.toss_decision==='Bat'?String(m.toss_winner):(norm(m.toss_winner)===norm(teamA)?teamB:teamA);
@@ -396,12 +396,10 @@ function getMatchResultText(m){
  return `${esc(winner)} won by ${Math.max(0,7-wickets(second))} wickets`;
 }
 function getManOfTheMatch(matchId){
- const m=matchesCache.find(x=>String(x.id)===String(matchId));
- if(!m)return null;
+ // Always derive the completed-match award from current performance data.
+ // An old saved name must not override the automatic highest-scoring player.
  const winningPerformance=getMatchPerformance(matchId,true);
  const automatic=winningPerformance[0]||null;
- const chosen=String(m.man_of_the_match||'').trim();
- if(chosen){const stats=winningPerformance.find(p=>p.name===chosen);if(stats)return {...stats,manual:true};}
  return automatic?{...automatic,manual:false}:null;
 }
 function renderMatchAward(matchId){
