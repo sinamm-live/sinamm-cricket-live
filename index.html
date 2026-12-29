@@ -480,31 +480,68 @@ function renderTournamentAwards(){
  const bat={},bowl={},all=new Map();
  const norm=v=>String(v??'').trim().toLocaleLowerCase().replace(/\s+/g,' ');
  const playerName=p=>String(p.name||p.player_name||p.full_name||p.player||'').trim();
- const teamForPlayer=name=>{
-  const p=playersCache.find(x=>norm(playerName(x))===norm(name));if(!p)return '';
-  const t=teamsCache.find(x=>(p.team_id!=null&&String(x.id)===String(p.team_id))||norm(x.name)===norm(p.team_name||p.team||p.teamName)||norm(x.team_name)===norm(p.team_name||p.team||p.teamName));
-  return t?.name||p.team_name||p.team||p.teamName||'';
+ const teamName=t=>String(t?.name||t?.team_name||'').trim();
+ // Resolve a player's registered team first; ball_events.batting_team is only a fallback.
+ const teamForPlayer=(name,preferred='')=>{
+  const candidates=playersCache.filter(p=>norm(playerName(p))===norm(name));
+  if(!candidates.length)return String(preferred||'').trim();
+  let p=candidates.find(x=>{
+   const idTeam=teamsCache.find(t=>x.team_id!=null&&String(t.id)===String(x.team_id));
+   const textTeam=String(x.team_name||x.team||x.teamName||'').trim();
+   return (preferred&&((idTeam&&norm(teamName(idTeam))===norm(preferred))||norm(textTeam)===norm(preferred)));
+  })||candidates[0];
+  const byId=teamsCache.find(t=>p.team_id!=null&&String(t.id)===String(p.team_id));
+  return teamName(byId)||String(p.team_name||p.team||p.teamName||preferred||'').trim();
  };
- // One row per player name. Do not split a player's totals when team labels vary between records.
- const ensure=(name,team='')=>{
+ const opposingTeam=(e)=>{
+  const m=matchesCache.find(x=>String(x.id)===String(e.match_id));
+  if(!m)return '';
+  const batting=String(e.batting_team||'').trim();
+  if(norm(m.team_a)===norm(batting))return String(m.team_b||'');
+  if(norm(m.team_b)===norm(batting))return String(m.team_a||'');
+  return '';
+ };
+ // Keep players with identical names on different teams as separate ranking rows.
+ const ensure=(name,preferredTeam='')=>{
   name=String(name??'').trim();if(!name)return null;
-  const key=norm(name);let v=all.get(key);
-  if(!v){v={name,team:team||teamForPlayer(name)||'',runs:0,wickets:0,points:0};all.set(key,v);}
-  else if(!v.team&&(team||teamForPlayer(name)))v.team=team||teamForPlayer(name);
+  const team=teamForPlayer(name,preferredTeam)||String(preferredTeam||'').trim();
+  const key=norm(team)+'|'+norm(name);
+  let v=all.get(key);
+  if(!v){v={name,team,runs:0,wickets:0,points:0};all.set(key,v);}
   return v;
  };
  playersCache.forEach(p=>{const name=playerName(p);if(name)ensure(name);});
  for(const e of awardEventsCache){
   const batter=String(e.striker||e.batter||e.batsman||'').trim();
   const batterRuns=Number(e.batter_runs??e.batsman_runs??e.bat_runs??e.runs_scored??0)||0;
-  if(batter){const v=ensure(batter,e.batting_team||'');v.runs+=batterRuns;bat[batter]??={runs:0,balls:0,fours:0,sixes:0,team:e.batting_team||teamForPlayer(batter)};bat[batter].runs+=batterRuns;if(norm(e.extra_type)!=='wide')bat[batter].balls++;if(batterRuns===4)bat[batter].fours++;if(batterRuns===6)bat[batter].sixes++;if(e.batting_team)bat[batter].team=e.batting_team;}
+  if(batter){
+   const team=teamForPlayer(batter,e.batting_team||'');
+   const v=ensure(batter,team);v.runs+=batterRuns;
+   const key=norm(team)+'|'+norm(batter);
+   bat[key]??={name:batter,runs:0,balls:0,fours:0,sixes:0,team};
+   bat[key].runs+=batterRuns;
+   if(norm(e.extra_type)!=='wide')bat[key].balls++;
+   if(batterRuns===4)bat[key].fours++;
+   if(batterRuns===6)bat[key].sixes++;
+  }
   const bowler=String(e.bowler||'').trim();
-  if(bowler){const kind=norm(e.wicket_type).replace(/[_-]+/g,' ');const credited=isRecordedWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind);const v=ensure(bowler);if(credited)v.wickets++;bowl[bowler]??={wickets:0,balls:0,runs:0,team:teamForPlayer(bowler)};if(credited)bowl[bowler].wickets++;if(!['wide','no_ball'].includes(norm(e.extra_type)))bowl[bowler].balls++;bowl[bowler].runs+=Number(e.total_runs)||0;}
+  if(bowler){
+   const preferred=opposingTeam(e);
+   const team=teamForPlayer(bowler,preferred);
+   const kind=norm(e.wicket_type).replace(/[_-]+/g,' ');
+   const credited=isRecordedWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind);
+   const v=ensure(bowler,team);if(credited)v.wickets++;
+   const key=norm(team)+'|'+norm(bowler);
+   bowl[key]??={name:bowler,wickets:0,balls:0,runs:0,team};
+   if(credited)bowl[key].wickets++;
+   if(!['wide','no_ball'].includes(norm(e.extra_type)))bowl[key].balls++;
+   bowl[key].runs+=Number(e.total_runs)||0;
+  }
  }
  const rows=[...all.values()].map(v=>({...v,points:v.runs+v.wickets*10})).sort((a,b)=>b.points-a.points||b.runs-a.runs||b.wickets-a.wickets||a.name.localeCompare(b.name));
- const batTop=Object.entries(bat).sort((a,b)=>b[1].runs-a[1].runs||b[1].fours-a[1].fours||b[1].sixes-a[1].sixes).slice(0,3);
- const bowlTop=Object.entries(bowl).sort((a,b)=>b[1].wickets-a[1].wickets||a[1].runs-b[1].runs).slice(0,3);
- const list=(items,type)=>items.length?`<ol class="leader-list">${items.map(([name,v])=>`<li><span class="leader-name">${esc(name)}${v.team?`<small class="leader-team">(${esc(v.team)})</small>`:''}</span><b>${type==='bat'?v.runs+' runs':v.wickets+' wickets'}</b></li>`).join('')}</ol>`:'<p class="muted">এখনো কোনো Ball-by-Ball data নেই</p>';
+ const batTop=Object.values(bat).sort((a,b)=>b.runs-a.runs||b.fours-a.fours||b.sixes-a.sixes).slice(0,3);
+ const bowlTop=Object.values(bowl).sort((a,b)=>b.wickets-a.wickets||a.runs-b.runs).slice(0,3);
+ const list=(items,type)=>items.length?`<ol class="leader-list">${items.map(v=>`<li><span class="leader-name">${esc(v.name)}${v.team?`<small class="leader-team">(${esc(v.team)})</small>`:''}</span><b>${type==='bat'?v.runs+' runs':v.wickets+' wickets'}</b></li>`).join('')}</ol>`:'<p class="muted">এখনো কোনো Ball-by-Ball data নেই</p>';
  const rankingTable=rows.length?`<div class="tablewrap" style="overflow-x:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse;min-width:420px"><thead><tr><th style="text-align:left;padding:9px">Rank</th><th style="text-align:left;padding:9px">Player</th><th style="text-align:left;padding:9px">Team</th><th style="text-align:right;padding:9px">Runs</th><th style="text-align:right;padding:9px">Wickets</th><th style="text-align:right;padding:9px">Points</th></tr></thead><tbody>${rows.map((p,i)=>`<tr style="border-top:1px solid #334155"><td style="padding:9px">${i+1}</td><td style="padding:9px;font-weight:700">${esc(p.name)}</td><td style="padding:9px">${esc(p.team||'—')}</td><td style="padding:9px;text-align:right">${p.runs}</td><td style="padding:9px;text-align:right">${p.wickets}</td><td style="padding:9px;text-align:right;font-weight:700">${p.points}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Player list পাওয়া যায়নি।</p>';
  box.innerHTML=`<div class="performance-top"><div class="award-card leader-card"><div class="kicker">🏏 TOP 3 BATSMEN · MOST RUNS</div>${list(batTop,'bat')}</div><div class="award-card leader-card"><div class="kicker">🎯 TOP 3 BOWLERS · MOST WICKETS</div>${list(bowlTop,'bowl')}</div></div><div class="award-card leader-card ranking-card"><div class="kicker">🏆 ALL PLAYERS · PERFORMANCE RANKING</div><p class="muted">সব দলের সব খেলোয়াড়ের Run ও Wicket অনুযায়ী Ranking। প্রতি Run = ১ point, প্রতি Wicket = ১০ point।</p>${rankingTable}</div>`;
 }
