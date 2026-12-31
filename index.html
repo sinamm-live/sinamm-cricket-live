@@ -184,9 +184,28 @@ table{color:#eaf2ff!important}
 footer{color:#a9c5e4!important}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #54dfff!important;outline-offset:2px}
 @media(max-width:600px){header{padding:16px 4%}.hero{padding:20px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Grand-final champion celebration */
+#champion-celebration{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;overflow:hidden;padding:22px;background:radial-gradient(ellipse at center,#173d69 0%,#07152d 62%,#020713 100%);color:#fff;text-align:center}
+#champion-celebration.show{display:flex}
+#champion-fireworks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.champion-content{position:relative;z-index:2;width:min(900px,96vw);padding:clamp(24px,5vw,58px) 18px;border:2px solid #f8d66d;border-radius:24px;background:linear-gradient(145deg,rgba(6,24,52,.88),rgba(12,44,78,.82));box-shadow:0 0 55px #f7c94855,inset 0 0 30px #f7c94818;animation:champion-pop .8s cubic-bezier(.2,.8,.2,1) both}
+.champion-cup{font-size:clamp(58px,10vw,105px);line-height:1.1;filter:drop-shadow(0 0 18px #ffd34d);animation:cup-glow 1.8s ease-in-out infinite alternate}
+.champion-eyebrow{margin:12px 0;color:#ffe18a;font-size:clamp(16px,3vw,25px);font-weight:900;letter-spacing:.22em;text-transform:uppercase}
+.champion-name{margin:10px 0 18px;color:#ffe27a;font-size:clamp(32px,7vw,76px);font-weight:1000;line-height:1.08;text-shadow:0 4px 0 #8b5b08,0 0 25px #ffc928;overflow-wrap:anywhere}
+.champion-sub{font-size:clamp(14px,2.4vw,20px);color:#e5f2ff;font-weight:700;letter-spacing:.08em}
+.champion-close{position:absolute;z-index:4;top:16px;right:16px;border:1px solid #ffffff80;border-radius:999px;background:#ffffff20;color:white;padding:10px 15px;font-weight:800;cursor:pointer}
+@keyframes champion-pop{from{opacity:0;transform:scale(.78)}to{opacity:1;transform:scale(1)}}
+@keyframes cup-glow{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-8px) rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.champion-content,.champion-cup{animation:none}}
 </style>
 </head>
 <body>
+<div id="champion-celebration" role="dialog" aria-modal="true" aria-labelledby="champion-name">
+<canvas id="champion-fireworks" aria-hidden="true"></canvas>
+<button class="champion-close" type="button" onclick="closeChampionCelebration()">✕ Close</button>
+<div class="champion-content"><div class="champion-cup">🏆</div><div class="champion-eyebrow">SINAMM NIGHT CRICKET TOURNAMENT 2026</div><div class="champion-eyebrow">CHAMPIONS</div><div class="champion-name" id="champion-name">Champion Team</div><div class="champion-sub">🏆 THE WINNERS · THE CHAMPIONS 🏆</div></div>
+</div>
 <header><div><div class="brand">🏏 SINAMM NIGHT CRICKET</div><div class="sub">SINAMM Night Cricket Tournament · 2026</div></div><div class="livepill">● LIVE SCORE HUB</div></header>
 <nav>
 <button class="active" onclick="show('home',this)">Home</button><button onclick="show('live',this)">Live Score</button><button onclick="show('fixtures',this)">Fixtures</button><button onclick="show('points',this)">Points Table</button><button onclick="show('teams',this)">Teams</button><button onclick="show('admin',this)">Admin</button>
@@ -302,6 +321,34 @@ function getDisplayMatchDate(match){
  return revisedDates[serial]||match.match_date||'';
 }
 function getOversCount(s){let a=String(s??'0').split('.');return (Number(a[0])||0)*6+(Number(a[1])||0)}
+
+// Show the champion celebration only when the database marks the actual Final as Completed.
+let championAnimationFrame=0,championParticles=[],championLastBurst=0,championDismissedFinalId=null;
+function closeChampionCelebration(){
+ const panel=document.getElementById('champion-celebration');if(panel)panel.classList.remove('show');
+ if(championAnimationFrame)cancelAnimationFrame(championAnimationFrame);championAnimationFrame=0;championParticles=[];
+}
+function startChampionFireworks(){
+ const canvas=document.getElementById('champion-fireworks');if(!canvas)return;
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ const resize=()=>{const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.floor(innerWidth*dpr);canvas.height=Math.floor(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);};
+ resize();if(!canvas.dataset.resizeBound){window.addEventListener('resize',resize);canvas.dataset.resizeBound='1';}
+ championParticles=[];championLastBurst=0;
+ const colors=['#ffd84d','#ff5c8a','#55e6ff','#a78bfa','#8cff8c','#ffffff','#ff9f43'];
+ const burst=(now)=>{const x=innerWidth*(.12+Math.random()*.76),y=innerHeight*(.12+Math.random()*.52),color=colors[Math.floor(Math.random()*colors.length)],count=65+Math.floor(Math.random()*35);for(let i=0;i<count;i++){const a=Math.PI*2*i/count+Math.random()*.12,s=1.5+Math.random()*4.2;championParticles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:65+Math.random()*40,max:105,size:1.2+Math.random()*2.5,color});}championLastBurst=now;};
+ const frame=(now)=>{if(!document.getElementById('champion-celebration')?.classList.contains('show')){championAnimationFrame=0;return;}ctx.clearRect(0,0,innerWidth,innerHeight);if(!championLastBurst||now-championLastBurst>650)burst(now);championParticles=championParticles.filter(p=>p.life>0);for(const p of championParticles){p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.992;p.life--;ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;championAnimationFrame=requestAnimationFrame(frame);};
+ if(championAnimationFrame)cancelAnimationFrame(championAnimationFrame);championAnimationFrame=requestAnimationFrame(frame);
+}
+function updateChampionCelebration(){
+ const finalMatch=matchesCache.find(m=>normalizeStage(m.stage)==='final');
+ const panel=document.getElementById('champion-celebration');if(!panel)return;
+ if(!finalMatch||!isCompletedMatch(finalMatch)){closeChampionCelebration();championDismissedFinalId=null;return;}
+ if(championDismissedFinalId===String(finalMatch.id))return;
+ const name=teamsCache.find(t=>[t.name,t.team_name,t.id,t.team_id].some(v=>String(v??'').trim().toLowerCase()===String(finalMatch.winner??'').trim().toLowerCase()))?.name||finalMatch.winner;
+ document.getElementById('champion-name').textContent=name;
+ panel.classList.add('show');startChampionFireworks();
+}
+
 async function loadAll(){
  // Keep the admin scoring context while refreshing scores from Supabase.
  const selectedScorecardId=document.getElementById('scorecard-match')?.value||'';
@@ -315,6 +362,7 @@ async function loadAll(){
   if(da!==db)return da.localeCompare(db);
   return (Number(a.match_number)||0)-(Number(b.match_number)||0);
  });scoresCache=s.data||[];playersCache=pl.error?[]:(pl.data||[]);awardEventsCache=ev.error?[]:(ev.data||[]);playingSquadsCache=ps.error?[]:(ps.data||[]);
+ updateChampionCelebration();
  if(document.getElementById('admin-box')?.style.display!=='none')renderPlayerEditor();renderDeleteTeamSelector();
  if(pl.error)console.warn('Players load:',pl.error.message);
  document.getElementById('team-list').innerHTML=teamsCache.map(team=>{
@@ -348,7 +396,6 @@ async function loadAll(){
  if(scorecardSelect.value)loadScorecard();
 }
 function isRecordedWicket(e){return e?.is_wicket===true||e?.is_wicket===1||String(e?.is_wicket).trim().toLowerCase()==='true';}
-function isBowlerCreditedWicket(e){if(!isRecordedWicket(e))return false;const kind=String(e?.wicket_type??'').trim().toLocaleLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');return !['run out','retired hurt','retired out','obstructing the field'].includes(kind);}
 function getMatchPerformance(matchId, winningTeamOnly=false){
  const ev=awardEventsCache.filter(e=>String(e.match_id)===String(matchId));
  const match=matchesCache.find(m=>String(m.id)===String(matchId));
@@ -386,7 +433,7 @@ function getMatchPerformance(matchId, winningTeamOnly=false){
   const batter=String(e.striker||e.batter||e.batsman||'').trim();
   if(batter){const v=ensure(batter,'');v.runs+=Number(e.batter_runs??e.batsman_runs??e.bat_runs??e.runs_scored??0)||0;}
   const bowler=String(e.bowler||'').trim();
-  if(bowler){const v=ensure(bowler,'');const kind=norm(e.wicket_type).replace(/[_-]+/g,' ');if(isBowlerCreditedWicket(e))v.wickets+=1;}
+  if(bowler){const v=ensure(bowler,'');const kind=norm(e.wicket_type).replace(/[_-]+/g,' ');if(isWicket(e)&&!['run out','retired hurt','retired out','obstructing the field'].includes(kind))v.wickets+=1;}
  }
  let rows=Object.values(perf);
  if(winningTeamOnly){
@@ -824,7 +871,7 @@ async function loadScorecard(){
   if(!arr.length){html+='<p class="muted">এই ইনিংসে এখনো কোনো বল রেকর্ড হয়নি।</p>';continue;}
   let currentStriker=arr[arr.length-1]?.striker||'';
   let bat={},dismissals={};arr.forEach(e=>{let striker=e.striker||'Batter',nonStriker=e.non_striker||'';bat[striker]??={r:0,b:0,f:0,s:0};if(nonStriker)bat[nonStriker]??={r:0,b:0,f:0,s:0};bat[striker].r+=Number(e.batter_runs)||0;if((e.extra_type||'')!=='wide')bat[striker].b++;if(Number(e.batter_runs)===4)bat[striker].f++;if(Number(e.batter_runs)===6)bat[striker].s++;if(e.is_wicket&&e.dismissed_batter)dismissals[String(e.dismissed_batter).trim()]=displayWicketReason(e.wicket_type);});
-  let bowl={};arr.forEach(e=>{let n=e.bowler||'Bowler';bowl[n]??={r:0,w:0,b:0};bowl[n].r+=Number(e.total_runs)||0;if(!['wide','no_ball'].includes(e.extra_type||''))bowl[n].b++;if(isBowlerCreditedWicket(e))bowl[n].w++;});
+  let bowl={};arr.forEach(e=>{let n=e.bowler||'Bowler';bowl[n]??={r:0,w:0,b:0};bowl[n].r+=Number(e.total_runs)||0;if(!['wide','no_ball'].includes(e.extra_type||''))bowl[n].b++;if(e.is_wicket&&e.wicket_type!=='Run out')bowl[n].w++;});
   html+=`<h4>Batting</h4><div class="tablewrap"><table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>${Object.entries(bat).map(([n,v])=>`<tr><td>${esc(n)}${n===currentStriker?'<sup class="striker-star">*</sup>':''}${dismissals[n]?` <b style="color:#b91c1c">OUT (${esc(dismissals[n])})</b>`:''}</td><td>${v.r}</td><td>${v.b}</td><td>${v.f}</td><td>${v.s}</td><td>${v.b?(v.r*100/v.b).toFixed(1):'0.0'}</td></tr>`).join('')}</table></div><h4>Bowling</h4><div class="tablewrap"><table><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr>${Object.entries(bowl).map(([n,v])=>`<tr><td>${esc(n)}</td><td>${overText(v.b)}</td><td>${v.r}</td><td>${v.w}</td><td>${v.b?(v.r/(v.b/6)).toFixed(2):'0.00'}</td></tr>`).join('')}</table></div><p class="muted">* = Current Striker</p><p class="muted">Extras: ${arr.filter(e=>e.extra_type).reduce((a,e)=>a+(Number(e.extra_runs)||0),0)} · Wickets: ${arr.filter(e=>e.is_wicket).map(e=>esc(e.dismissed_batter||e.wicket_type||'Wicket')).join(', ')||'None'}</p><div class="innings-ballbyball"><h4>Ball by Ball — ${inn===1?'1st':'2nd'} Innings (8 Overs)</h4>${renderOverBlocks(arr)}<p class="ball-legend">W = Wicket · Wd = Wide · Nb = No Ball · B = Bye · Lb = Leg Bye. Wide/No Ball অতিরিক্ত delivery হিসেবে দেখাবে।</p></div>`;
  }
  box.innerHTML=html;
